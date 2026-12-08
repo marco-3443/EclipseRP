@@ -146,6 +146,28 @@ export const dbService = {
       await putInStore('settings', settings);
     }
 
+    // Non-destructive v1.3 migration: backfill `universe` tag on built-in personas if empty
+    const DEFAULT_UNIVERSE_MAP: Record<string, string> = {
+      'persona-wessam': 'عام / قلعة الأوبسيديان (General / Obsidian Citadel)',
+      preset_persona_wessam_naruto: 'عالم ناروتو (Naruto World)',
+      preset_persona_marco_jjk: 'عالم جوجوتسو كايسن (Jujutsu Kaisen)',
+      preset_persona_vesper_miraculous: 'عالم ميراكلس (Miraculous Paris)',
+    };
+
+    const backfillTasks: Promise<void>[] = [];
+    personas = personas.map((p) => {
+      const defaultUniverse = DEFAULT_UNIVERSE_MAP[p.id];
+      if (defaultUniverse && (!p.universe || !p.universe.trim())) {
+        const updated = { ...p, universe: defaultUniverse };
+        backfillTasks.push(putInStore('personas', updated));
+        return updated;
+      }
+      return p;
+    });
+    if (backfillTasks.length > 0) {
+      await Promise.all(backfillTasks);
+    }
+
     sessions.sort((a, b) => b.updatedAt - a.updatedAt);
     characters.sort((a, b) => b.updatedAt - a.updatedAt);
     personas.sort((a, b) => b.updatedAt - a.updatedAt);

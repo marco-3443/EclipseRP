@@ -1,5 +1,11 @@
 # Changelog
 
+## [v1.3] - 2026-12-08
+### Added & Enhanced
+- **Persona Universe / Story Tags (`universe`):** Extended `UserPersona` with an optional `universe` field (`العالم / القصة التابعة` / `Universe / Story`) editable in the Persona Manager.
+- **Non-Destructive IndexedDB Backfill:** Automatically backfills missing `universe` tags on existing built-in personas (`وسام`, `وسام | Wessam`, `ماركو | Marco`, `وسام / فيسبر | Wessam / Vesper`) on startup without overwriting user edits.
+- **Custom Active Persona Dropdown & Cards:** Upgraded the Chat Context Drawer's Active Persona selector into a custom styled dropdown showing each Persona's name alongside a subtle cyan/violet Universe subtitle badge, and added the Universe badge to all Persona cards in the Persona Manager.
+
 ## [v1.2] - 2026-12-08
 ### Changed & Added
 - **Official Branding (`EclipseRP`):** Rebranded the application identity across UI headers, `<title>`, `package.json` (`eclipserp`), `README.md`, and backup export filenames (`eclipserp-backup-YYYY-MM-DD.json`) with bilingual subtitle (`إكليبس RP — محرك السرد المحلي` in Arabic mode).

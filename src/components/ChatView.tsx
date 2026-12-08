@@ -74,11 +74,24 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [editingText, setEditingText] = useState('');
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [memoryPanelOpen, setMemoryPanelOpen] = useState(true);
+  const [personaMenuOpen, setPersonaMenuOpen] = useState(false);
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [summarizeError, setSummarizeError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const personaDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!personaMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (personaDropdownRef.current && !personaDropdownRef.current.contains(e.target as Node)) {
+        setPersonaMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [personaMenuOpen]);
 
   const character = useMemo(
     () => characters.find((c) => c.id === session?.characterId) ?? null,
@@ -640,19 +653,53 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
         <div className="drawer-card">
           <label className="drawer-label">{t.chat.activePersona}</label>
-          <select
-            className="form-select"
-            value={session.personaId || activePersona?.id || ''}
-            onChange={(e) =>
-              onUpdateSession({ ...session, personaId: e.target.value, updatedAt: Date.now() })
-            }
-          >
-            {personas.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <div className="persona-dropdown" ref={personaDropdownRef}>
+            <button
+              type="button"
+              className="persona-dropdown-trigger"
+              onClick={() => setPersonaMenuOpen((v) => !v)}
+            >
+              <div style={{ minWidth: 0, flex: 1, textAlign: 'start' }}>
+                <div className="persona-primary-name" dir="auto">
+                  {activePersona?.name || t.common.none}
+                </div>
+                {activePersona?.universe && (
+                  <div className="persona-universe-badge" dir="auto">
+                    {activePersona.universe}
+                  </div>
+                )}
+              </div>
+              {personaMenuOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+
+            {personaMenuOpen && (
+              <div className="persona-dropdown-menu">
+                {personas.map((p) => {
+                  const isSelected = p.id === (session.personaId || activePersona?.id);
+                  return (
+                    <button
+                      type="button"
+                      key={p.id}
+                      className={`persona-dropdown-option ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        onUpdateSession({ ...session, personaId: p.id, updatedAt: Date.now() });
+                        setPersonaMenuOpen(false);
+                      }}
+                    >
+                      <div className="persona-primary-name" dir="auto">
+                        {p.name}
+                      </div>
+                      {p.universe && (
+                        <div className="persona-universe-badge" dir="auto">
+                          {p.universe}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="drawer-card">

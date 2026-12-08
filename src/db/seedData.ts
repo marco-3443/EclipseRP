@@ -55,6 +55,7 @@ export const SEED_PERSONAS: UserPersona[] = [
     id: 'persona-wessam',
     name: 'وسام',
     pronouns: 'هو / He-Him',
+    universe: 'عام / قلعة الأوبسيديان (General / Obsidian Citadel)',
     avatar: '',
     publicDescription: 'رحالة وباحث في المخطوطات القديمة، يرتدي معطفاً داكناً ويحمل بوصلة نحاسية صامتة.',
     hiddenState: 'يحمل في داخله ختم الكسوف القديم القادر على كسر الأقفال السحرية، لكنه يخفي هذا السر تماماً.',

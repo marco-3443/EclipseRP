@@ -7,6 +7,7 @@ export const PRESET_PERSONAS: UserPersona[] = [
     id: 'preset_persona_wessam_naruto',
     name: 'وسام | Wessam',
     pronouns: 'هو / He-Him',
+    universe: 'عالم ناروتو (Naruto World)',
     avatar: '',
     publicDescription:
       'طالب شاب بلا عشيرة في أكاديمية كونوها للنينجا، هادئ الملامح وحاد الملاحظة. يمتلك مخزوناً هائلاً من التشاكرا يصعب عليه التحكم الدقيق فيه أثناء تقنيات الأكاديمية الأساسية كنسخ الجسد، مما يجعله يبدو كطالب عادي يكافح للتخرج رغم قدرته العجيبة على التحمل الجسدي.',
@@ -20,6 +21,7 @@ export const PRESET_PERSONAS: UserPersona[] = [
     id: 'preset_persona_marco_jjk',
     name: 'ماركو | Marco',
     pronouns: 'هو / He-Him',
+    universe: 'عالم جوجوتسو كايسن (Jujutsu Kaisen)',
     avatar: '',
     publicDescription:
       'طالب ثانوي هادئ وعميق الملاحظة في طوكيو، ذو شعر أصفر برتقالي وعينين تبدوان عاديتين تماماً للناظرين. يعيش حياة مدرسية روتينية ولا يعلم شيئاً عن الأرواح الملعونة أو عالم الجوجوتسو أو الطاقة الملعونة في بداية القصة.',
@@ -33,6 +35,7 @@ export const PRESET_PERSONAS: UserPersona[] = [
     id: 'preset_persona_vesper_miraculous',
     name: 'وسام / فيسبر | Wessam / Vesper',
     pronouns: 'هو / He-Him',
+    universe: 'عالم ميراكلس (Miraculous Paris)',
     avatar: '',
     publicDescription:
       'طالب منتقل يبلغ من العمر 15 عاماً في كلية فرانسواز دوبون بباريس. هادئ، مهذب، وذو حضور غامض، يرتدي في إصبعه خاتماً مصنوعاً من الأوبسيديان والفضة يبدو كإكسسوار عادي. في جيب سترته الداخلي يختبئ الكوامي الصغير «نيكس» بعيداً عن الأنظار.',

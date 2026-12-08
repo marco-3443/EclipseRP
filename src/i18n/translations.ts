@@ -144,6 +144,8 @@ export interface TranslationStrings {
     activeBadge: string;
     name: string;
     pronouns: string;
+    universe: string;
+    universePlaceholder: string;
     avatar: string;
     publicDesc: string;
     hiddenState: string;
@@ -366,6 +368,8 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       activeBadge: 'نشطة',
       name: 'الاسم',
       pronouns: 'الضمائر',
+      universe: 'العالم / القصة التابعة',
+      universePlaceholder: 'مثال: عالم ناروتو (Naruto World)',
       avatar: 'الصورة الرمزية',
       publicDesc: 'الوصف الظاهر (المعروف للشخصيات)',
       hiddenState: 'الحالة الخفية / القوى الكامنة',
@@ -597,6 +601,8 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       activeBadge: 'Active',
       name: 'Name',
       pronouns: 'Pronouns',
+      universe: 'Universe / Story',
+      universePlaceholder: 'e.g., Naruto World / Jujutsu Kaisen',
       avatar: 'Avatar',
       publicDesc: 'Public Description',
       hiddenState: 'Hidden / Latent State',

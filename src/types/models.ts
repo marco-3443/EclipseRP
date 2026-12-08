@@ -43,6 +43,7 @@ export interface UserPersona {
   id: string;
   name: string;
   pronouns: string;
+  universe?: string;
   avatar: string;
   publicDescription: string;
   hiddenState: string;

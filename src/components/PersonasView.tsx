@@ -18,6 +18,7 @@ function createBlankPersona(): UserPersona {
     id: `persona-${now}-${Math.random().toString(36).slice(2, 6)}`,
     name: 'بيرسونا جديدة',
     pronouns: '',
+    universe: '',
     avatar: '',
     publicDescription: '',
     hiddenState: '',
@@ -108,9 +109,18 @@ export const PersonasView: React.FC<PersonasViewProps> = ({
                 {p.avatar ? <img src={p.avatar} alt={p.name} /> : <User size={18} />}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{p.name}</div>
+                <div style={{ fontWeight: 700, fontSize: '0.9rem' }} dir="auto">
+                  {p.name}
+                </div>
+                {p.universe && (
+                  <div className="persona-universe-badge" dir="auto">
+                    {p.universe}
+                  </div>
+                )}
                 {p.pronouns && (
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{p.pronouns}</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                    {p.pronouns}
+                  </div>
                 )}
               </div>
               {activePersonaId === p.id && <span className="tag-badge">{t.personas.activeBadge}</span>}
@@ -179,6 +189,17 @@ export const PersonasView: React.FC<PersonasViewProps> = ({
                   onChange={(e) => setDraft({ ...draft, pronouns: e.target.value })}
                 />
               </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">{t.personas.universe}</label>
+              <input
+                className="form-input"
+                dir="auto"
+                placeholder={t.personas.universePlaceholder}
+                value={draft.universe ?? ''}
+                onChange={(e) => setDraft({ ...draft, universe: e.target.value })}
+              />
             </div>
 
             <div className="form-group">
