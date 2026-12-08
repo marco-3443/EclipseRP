@@ -1,0 +1,27 @@
+# Changelog
+
+## [v1.2] - 2026-12-08
+### Changed & Added
+- **Official Branding (`EclipseRP`):** Rebranded the application identity across UI headers, `<title>`, `package.json` (`eclipserp`), `README.md`, and backup export filenames (`eclipserp-backup-YYYY-MM-DD.json`) with bilingual subtitle (`إكليبس RP — محرك السرد المحلي` in Arabic mode).
+- **Custom Geometric Eclipse SVG Logo:** Added a bespoke flat 2D geometric total-eclipse ring logo with matte obsidian (`#0B0D12`) base and violet (`#7C5CFF`) / cyan (`#00E5FF`) corona crescent via `src/components/EclipseLogo.tsx` and `public/favicon.svg` (linked with relative `./favicon.svg` for GitHub Pages compatibility).
+
+## [v1.1] - 2026-12-08
+### Added
+- **Built-in Pre-Loaded Library (مكتبة العوالم والشخصيات الجاهزة):** Added a dedicated **Library / المكتبة** navigation view with non-destructive IndexedDB preset seeding (`Restore / Load Default Worlds Library` without overwriting user data) featuring 3 complete playable worlds, 3 linked personas, quick power/jutsu shortcuts, and 47+ detailed Lorebook entries:
+  - **Naruto: Shinobi Chronicles (Part I Canon)** (`preset_naruto_world`, 2 greetings, 7 Jutsu shortcuts, Wessam persona, 18 Lorebook entries).
+  - **Jujutsu Kaisen: Hidden Anomaly (2018 Canon)** (`preset_jjk_world`, 2 greetings, 5 Power shortcuts, Marco persona, 15 Lorebook entries).
+  - **Miraculous: Tales of Paris & The Eclipse** (`preset_miraculous_world`, 2 greetings, 6 Power shortcuts, Wessam/Vesper persona, 14 Lorebook entries).
+- **Multiple Initial Messages (Alternate Greetings) & Chat Reset:** Extended Character cards with `alternateGreetings`, added greeting swiping (`< 1 / N >`) in the Chat header and first message before the first user reply, plus 1-click Chat Reset and 1-click "New Chat with Character" that auto-equips recommended Persona and linked Lorebooks.
+- **Session Memory & Author's Note Drawer:** Added a collapsible **Session Memory & Author's Note** panel in the Chat Context Drawer featuring persistent long-term plot summaries, 1-click **Auto-Summarize Chat via Ollama**, and depth-injected **Author's Note** steering (configurable depth 2–3 messages before the latest user message).
+- **Character Card Importer (`.json` & `.png`):** Added pure client-side TypeScript parsing for Character Card V2/V1 `.json` files and Tavern/Chub `.png` cards (extracting Base64 `chara` tEXt chunks and card artwork locally).
+
+## [v1.0] - 2026-12-08
+### Added
+- **Core Architecture:** Pure static React + TypeScript + Vite application configured with `base: './'` for local and GitHub Pages hosting.
+- **Ollama Local Backend:** Exclusive `http://localhost:11434` REST API integration with streaming `POST /api/chat`, automatic default model binding (`hf.co/bartowski/L3-8B-Stheno-v3.2-GGUF:Q4_K_M`) with fallback to the first installed model, and a live Connection & CORS Diagnostics panel (`OLLAMA_ORIGINS="*"`).
+- **Full Arabic (الفصحى) & Bilingual Support:** Complete RTL/LTR UI switcher (`العربية` default / `English`), `dir="auto"` message rendering, and strict Modern Standard Arabic (الفصحى) roleplay directive mode alongside `English` and `Match User Input` modes.
+- **Local Storage Engine:** IndexedDB persistence for Characters, Personas, Lorebooks, Chat Sessions, and Settings with full `.json` Export/Import backup.
+- **Character / World Creator Studio:** Avatar upload, System/Narrator rules, toggleable Anti-Godmodding & Slow-Burn Enforcement, Personality/Lore, Scenario, First Greeting, `<START>` Example Dialogs, Linked Lorebooks, and Quick Power / Jutsu Shortcuts.
+- **User Persona Manager:** Multiple personas with Avatar, Name, Pronouns, Public Description, and Hidden/Latent State.
+- **Advanced Lorebook Engine:** Categorized entries (`Character`, `Location`, `Magic`, `Faction`, `Lore`, `Secret`, `World`, `Relationship`, `Item`), Arabic-normalized keyword scanner (stripping Tashkeel and normalizing Alef/Ya/Ta Marbuta), configurable scan depth & token budget, plus Obsidian `.md` and `.json` importers.
+- **High-Control RPG Chat Interface:** Rich Markdown rendering for `*actions*` and `"dialogue"` / `«dialogue»`, response Swipes (regenerate & cycle), message Edit/Delete/Branch, Continue generation, Stop streaming, Quick Power/Jutsu bar, and Context Inspector modal.

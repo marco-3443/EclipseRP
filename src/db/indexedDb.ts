@@ -1,0 +1,269 @@
+import {
+  AppSettings,
+  CharacterCard,
+  ChatSession,
+  FullBackupPayload,
+  Lorebook,
+  UserPersona,
+} from '../types/models';
+import { DEFAULT_SETTINGS, SEED_CHARACTERS, SEED_LOREBOOKS, SEED_PERSONAS } from './seedData';
+import { PRESET_CHARACTERS, PRESET_LOREBOOKS, PRESET_PERSONAS } from './presetLibrary';
+import { APP_VERSION } from '../config/version';
+
+const DB_NAME = 'ai-roleplay-lorebook-engine-db';
+const DB_VERSION = 1;
+
+export type StoreName = 'characters' | 'personas' | 'lorebooks' | 'sessions' | 'settings';
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('characters')) {
+        db.createObjectStore('characters', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('personas')) {
+        db.createObjectStore('personas', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('lorebooks')) {
+        db.createObjectStore('lorebooks', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('sessions')) {
+        db.createObjectStore('sessions', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('settings')) {
+        db.createObjectStore('settings', { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function getAllFromStore<T>(storeName: StoreName): Promise<T[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result as T[]);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function putInStore<T>(storeName: StoreName, item: T): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function deleteFromStore(storeName: StoreName, id: string): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function clearAndBulkPut<T>(storeName: StoreName, items: T[]): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.clear();
+    for (const item of items) {
+      store.put(item);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export const dbService = {
+  async initializeIfEmpty(): Promise<{
+    characters: CharacterCard[];
+    personas: UserPersona[];
+    lorebooks: Lorebook[];
+    sessions: ChatSession[];
+    settings: AppSettings;
+  }> {
+    let [characters, personas, lorebooks, sessions, settingsList] = await Promise.all([
+      getAllFromStore<CharacterCard>('characters'),
+      getAllFromStore<UserPersona>('personas'),
+      getAllFromStore<Lorebook>('lorebooks'),
+      getAllFromStore<ChatSession>('sessions'),
+      getAllFromStore<AppSettings>('settings'),
+    ]);
+
+    if (settingsList.length === 0 && characters.length === 0 && personas.length === 0 && lorebooks.length === 0) {
+      const initialChars = [...PRESET_CHARACTERS, ...SEED_CHARACTERS];
+      const initialPersonas = [...PRESET_PERSONAS, ...SEED_PERSONAS];
+      const initialLorebooks = [...PRESET_LOREBOOKS, ...SEED_LOREBOOKS];
+      await Promise.all([
+        clearAndBulkPut('characters', initialChars),
+        clearAndBulkPut('personas', initialPersonas),
+        clearAndBulkPut('lorebooks', initialLorebooks),
+        putInStore('settings', DEFAULT_SETTINGS),
+      ]);
+      characters = initialChars;
+      personas = initialPersonas;
+      lorebooks = initialLorebooks;
+      settingsList = [DEFAULT_SETTINGS];
+    } else {
+      // Non-destructive preset seeding on upgrade (e.g., v1.0 -> v1.1):
+      // Only add preset records whose unique IDs are not already in IndexedDB.
+      const existingCharIds = new Set(characters.map((c) => c.id));
+      const existingPersonaIds = new Set(personas.map((p) => p.id));
+      const existingLoreIds = new Set(lorebooks.map((l) => l.id));
+
+      const missingChars = PRESET_CHARACTERS.filter((c) => !existingCharIds.has(c.id));
+      const missingPersonas = PRESET_PERSONAS.filter((p) => !existingPersonaIds.has(p.id));
+      const missingLore = PRESET_LOREBOOKS.filter((l) => !existingLoreIds.has(l.id));
+
+      if (missingChars.length > 0 || missingPersonas.length > 0 || missingLore.length > 0) {
+        await Promise.all([
+          ...missingChars.map((c) => putInStore('characters', c)),
+          ...missingPersonas.map((p) => putInStore('personas', p)),
+          ...missingLore.map((l) => putInStore('lorebooks', l)),
+        ]);
+        characters = [...missingChars, ...characters];
+        personas = [...missingPersonas, ...personas];
+        lorebooks = [...missingLore, ...lorebooks];
+      }
+    }
+
+    const settings = settingsList[0] ?? DEFAULT_SETTINGS;
+    if (settingsList.length === 0) {
+      await putInStore('settings', settings);
+    }
+
+    sessions.sort((a, b) => b.updatedAt - a.updatedAt);
+    characters.sort((a, b) => b.updatedAt - a.updatedAt);
+    personas.sort((a, b) => b.updatedAt - a.updatedAt);
+    lorebooks.sort((a, b) => b.updatedAt - a.updatedAt);
+
+    return { characters, personas, lorebooks, sessions, settings };
+  },
+
+  saveCharacter: (char: CharacterCard) => putInStore('characters', char),
+  deleteCharacter: (id: string) => deleteFromStore('characters', id),
+
+  savePersona: (persona: UserPersona) => putInStore('personas', persona),
+  deletePersona: (id: string) => deleteFromStore('personas', id),
+
+  saveLorebook: (book: Lorebook) => putInStore('lorebooks', book),
+  deleteLorebook: (id: string) => deleteFromStore('lorebooks', id),
+
+  saveSession: (session: ChatSession) => putInStore('sessions', session),
+  deleteSession: (id: string) => deleteFromStore('sessions', id),
+
+  saveSettings: (settings: AppSettings) => putInStore('settings', settings),
+
+  /**
+   * Restores or loads all built-in preset worlds, personas, and lorebooks by unique preset ID
+   * without deleting or modifying any user-created records or existing chat sessions.
+   */
+  async restorePresetLibrary(): Promise<{
+    characters: CharacterCard[];
+    personas: UserPersona[];
+    lorebooks: Lorebook[];
+    addedCount: number;
+  }> {
+    const [characters, personas, lorebooks] = await Promise.all([
+      getAllFromStore<CharacterCard>('characters'),
+      getAllFromStore<UserPersona>('personas'),
+      getAllFromStore<Lorebook>('lorebooks'),
+    ]);
+
+    const existingCharIds = new Set(characters.map((c) => c.id));
+    const existingPersonaIds = new Set(personas.map((p) => p.id));
+    const existingLoreIds = new Set(lorebooks.map((l) => l.id));
+
+    let addedCount = 0;
+    const tasks: Promise<void>[] = [];
+
+    for (const preset of PRESET_CHARACTERS) {
+      if (!existingCharIds.has(preset.id)) addedCount++;
+      tasks.push(putInStore('characters', preset));
+    }
+    for (const preset of PRESET_PERSONAS) {
+      if (!existingPersonaIds.has(preset.id)) addedCount++;
+      tasks.push(putInStore('personas', preset));
+    }
+    for (const preset of PRESET_LOREBOOKS) {
+      if (!existingLoreIds.has(preset.id)) addedCount++;
+      tasks.push(putInStore('lorebooks', preset));
+    }
+
+    await Promise.all(tasks);
+
+    const [nextChars, nextPersonas, nextLorebooks] = await Promise.all([
+      getAllFromStore<CharacterCard>('characters'),
+      getAllFromStore<UserPersona>('personas'),
+      getAllFromStore<Lorebook>('lorebooks'),
+    ]);
+
+    nextChars.sort((a, b) => b.updatedAt - a.updatedAt);
+    nextPersonas.sort((a, b) => b.updatedAt - a.updatedAt);
+    nextLorebooks.sort((a, b) => b.updatedAt - a.updatedAt);
+
+    return {
+      characters: nextChars,
+      personas: nextPersonas,
+      lorebooks: nextLorebooks,
+      addedCount,
+    };
+  },
+
+  async exportAllData(): Promise<FullBackupPayload> {
+    const [characters, personas, lorebooks, sessions, settingsList] = await Promise.all([
+      getAllFromStore<CharacterCard>('characters'),
+      getAllFromStore<UserPersona>('personas'),
+      getAllFromStore<Lorebook>('lorebooks'),
+      getAllFromStore<ChatSession>('sessions'),
+      getAllFromStore<AppSettings>('settings'),
+    ]);
+
+    return {
+      version: APP_VERSION,
+      exportedAt: Date.now(),
+      characters,
+      personas,
+      lorebooks,
+      sessions,
+      settings: settingsList[0] ?? DEFAULT_SETTINGS,
+    };
+  },
+
+  async importAllData(payload: FullBackupPayload): Promise<void> {
+    if (
+      !Array.isArray(payload.characters) ||
+      !Array.isArray(payload.personas) ||
+      !Array.isArray(payload.lorebooks) ||
+      !Array.isArray(payload.sessions)
+    ) {
+      throw new Error('Invalid backup structure');
+    }
+
+    await Promise.all([
+      clearAndBulkPut('characters', payload.characters),
+      clearAndBulkPut('personas', payload.personas),
+      clearAndBulkPut('lorebooks', payload.lorebooks),
+      clearAndBulkPut('sessions', payload.sessions),
+      putInStore('settings', {
+        ...DEFAULT_SETTINGS,
+        ...(payload.settings || {}),
+        id: 'global',
+      }),
+    ]);
+  },
+};
