@@ -15,26 +15,14 @@ export interface HordeStatusResult {
   errorMessage?: string;
 }
 
-const RP_PRIORITY_KEYWORDS = [
-  'gemma',
-  'stheno',
-  'magnum',
-  'mythomax',
-  'llama-3',
-  'llama3',
-  'mistral',
-  'nemo',
-  'qwen',
-  'lumimaid',
-  'rocinante',
-  'cydonia',
-  'fimbulvetr',
-];
+const CORS_RELAY_PREFIX = 'https://corsproxy.io/?url=';
 
-const MAX_SAFE_CONTEXT_LENGTH = 4096;
-const MIN_SAFE_CONTEXT_LENGTH = 1024;
-const MAX_SAFE_RESPONSE_LENGTH = 450;
-const MIN_SAFE_RESPONSE_LENGTH = 64;
+const ANON_MAX_CONTEXT_LENGTH = 2048;
+const ANON_MAX_RESPONSE_LENGTH = 300;
+const ANON_MAX_PROMPT_CHARS = 3200;
+
+const REGISTERED_MAX_CONTEXT_LENGTH = 4096;
+const REGISTERED_MAX_RESPONSE_LENGTH = 450;
 
 function getHordeHeaders(apiKey?: string): Record<string, string> {
   return {
@@ -43,6 +31,11 @@ function getHordeHeaders(apiKey?: string): Record<string, string> {
     apikey: apiKey?.trim() || AI_HORDE_ANON_KEY,
     'Client-Agent': AI_HORDE_CLIENT_AGENT,
   };
+}
+
+function isAnonymousKey(apiKey?: string): boolean {
+  const key = (apiKey || '').trim();
+  return !key || key === AI_HORDE_ANON_KEY;
 }
 
 function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
@@ -103,7 +96,7 @@ async function parseHordeHttpError(res: Response, actionLabel: string): Promise<
 
   let statusHint = '';
   if (res.status === 400) {
-    statusHint = 'Invalid request parameters or context length exceeded worker limits.';
+    statusHint = 'Invalid request parameters or prompt/context exceeded worker limits.';
   } else if (res.status === 401) {
     statusHint = 'Invalid AI Horde API Key. Reset to anonymous key (0000000000) or verify your key.';
   } else if (res.status === 429) {
@@ -117,7 +110,12 @@ async function parseHordeHttpError(res: Response, actionLabel: string): Promise<
   return new Error(`AI Horde ${actionLabel} HTTP ${res.status}${rcPart}: ${detail}`);
 }
 
-async function fetchWithRetry(
+/**
+ * Performs a direct fetch to AI Horde; if a browser CORS/network error occurs
+ * (e.g. on a 4xx response lacking CORS headers or strict shield filtering),
+ * automatically retries via a public CORS relay so Brave Shields stays enabled.
+ */
+async function fetchWithCorsFallback(
   url: string,
   init: RequestInit,
   signal?: AbortSignal
@@ -125,20 +123,30 @@ async function fetchWithRetry(
   try {
     return await fetch(url, init);
   } catch (err) {
-    if (isNetworkFetchError(err)) {
-      await abortableDelay(1500, signal);
+    if (!isNetworkFetchError(err)) {
+      throw err;
+    }
+
+    // Retry direct once after brief pause, then automatically fall back to CORS relay
+    await abortableDelay(800, signal);
+    try {
+      return await fetch(url, init);
+    } catch (secondErr) {
+      if (!isNetworkFetchError(secondErr)) {
+        throw secondErr;
+      }
+      const relayUrl = `${CORS_RELAY_PREFIX}${encodeURIComponent(url)}`;
       try {
-        return await fetch(url, init);
-      } catch (retryErr) {
-        if (isNetworkFetchError(retryErr)) {
+        return await fetch(relayUrl, init);
+      } catch (relayErr) {
+        if (isNetworkFetchError(relayErr)) {
           throw new Error(
-            'Network/CORS request to aihorde.net was blocked or interrupted after retry. If you use an ad-blocker or Brave Shield, please allow aihorde.net and try again.'
+            'Unable to reach aihorde.net directly or via CORS relay. Check your internet connection and try again.'
           );
         }
-        throw retryErr;
+        throw relayErr;
       }
     }
-    throw err;
   }
 }
 
@@ -152,16 +160,16 @@ export async function checkHordeStatus(apiKey?: string): Promise<HordeStatusResu
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     const [hbRes, modelsRes] = await Promise.all([
-      fetch(`${AI_HORDE_API_URL}/status/heartbeat`, {
-        method: 'GET',
-        headers,
-        signal: controller.signal,
-      }),
-      fetch(`${AI_HORDE_API_URL}/status/models?type=text`, {
-        method: 'GET',
-        headers,
-        signal: controller.signal,
-      }),
+      fetchWithCorsFallback(
+        `${AI_HORDE_API_URL}/status/heartbeat`,
+        { method: 'GET', headers, signal: controller.signal },
+        controller.signal
+      ),
+      fetchWithCorsFallback(
+        `${AI_HORDE_API_URL}/status/models?type=text`,
+        { method: 'GET', headers, signal: controller.signal },
+        controller.signal
+      ),
     ]);
 
     clearTimeout(timeoutId);
@@ -213,59 +221,77 @@ export async function checkHordeStatus(apiKey?: string): Promise<HordeStatusResu
 }
 
 /**
- * Selects the top 3-5 currently online uncensored roleplay / multilingual models on AI Horde.
- */
-export function selectBestRoleplayModels(onlineModels: HordeModelInfo[]): string[] {
-  if (onlineModels.length === 0) return [];
-
-  const prioritized = onlineModels.filter((m) => {
-    const lower = m.name.toLowerCase();
-    return RP_PRIORITY_KEYWORDS.some((kw) => lower.includes(kw));
-  });
-
-  if (prioritized.length > 0) {
-    return prioritized.slice(0, 5).map((m) => m.name);
-  }
-
-  return onlineModels.slice(0, 5).map((m) => m.name);
-}
-
-/**
- * Formats chat messages into a clean ChatML prompt trimmed to fit maxContextLength.
+ * Formats chat messages into a clean ChatML prompt strictly trimmed to fit
+ * both the token budget and character budget (<= 3200 chars for anonymous keys).
  */
 export function formatMessagesToHordePrompt(
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   maxContextLength: number,
-  maxResponseLength: number
+  maxResponseLength: number,
+  maxPromptChars?: number
 ): string {
   const tokenBudget = Math.max(512, maxContextLength - maxResponseLength - 128);
+  const charBudget = maxPromptChars ?? tokenBudget * 3;
+
   const systemPrimary = messages[0]?.role === 'system' ? messages[0] : null;
   const rest = systemPrimary ? messages.slice(1) : messages;
 
-  let usedTokens = systemPrimary ? estimateTokens(systemPrimary.content) + 12 : 0;
+  // Cap system block to at most 60% of charBudget so recent dialogue always fits
+  const maxSystemChars = Math.floor(charBudget * 0.62);
+  let systemContent = systemPrimary ? systemPrimary.content.trim() : '';
+  if (systemContent.length > maxSystemChars) {
+    systemContent = `${systemContent.slice(0, maxSystemChars - 3)}...`;
+  }
+
+  let usedChars = systemContent ? systemContent.length + 32 : 0;
+  let usedTokens = systemContent ? estimateTokens(systemContent) + 12 : 0;
+
   const keptReversed: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
 
   for (let i = rest.length - 1; i >= 0; i--) {
     const msg = rest[i];
-    const t = estimateTokens(msg.content) + 10;
-    if (usedTokens + t <= tokenBudget || keptReversed.length < 2) {
-      usedTokens += t;
-      keptReversed.push(msg);
-    } else if (msg.role === 'system') {
-      keptReversed.push(msg);
+    const text = msg.content.trim();
+    const blockChars = text.length + 30;
+    const blockTokens = estimateTokens(text) + 10;
+
+    if (
+      (usedChars + blockChars <= charBudget && usedTokens + blockTokens <= tokenBudget) ||
+      keptReversed.length === 0
+    ) {
+      usedChars += blockChars;
+      usedTokens += blockTokens;
+      keptReversed.push({ role: msg.role, content: text });
+    } else if (msg.role === 'system' && usedChars + blockChars <= charBudget + 300) {
+      usedChars += blockChars;
+      usedTokens += blockTokens;
+      keptReversed.push({ role: msg.role, content: text });
     }
   }
 
   const ordered = [
-    ...(systemPrimary ? [systemPrimary] : []),
+    ...(systemContent ? [{ role: 'system' as const, content: systemContent }] : []),
     ...keptReversed.reverse(),
   ];
 
-  const blocks = ordered.map(
-    (m) => `<|im_start|>${m.role}\n${m.content.trim()}<|im_end|>`
-  );
+  const blocks = ordered.map((m) => `<|im_start|>${m.role}\n${m.content}<|im_end|>`);
   blocks.push('<|im_start|>assistant\n');
-  return blocks.join('\n');
+  let finalPrompt = blocks.join('\n');
+
+  if (maxPromptChars && finalPrompt.length > maxPromptChars) {
+    // Hard-cap keeping the tail (latest turns + assistant cue) intact
+    const overflow = finalPrompt.length - maxPromptChars;
+    if (systemContent.length > overflow + 200) {
+      const shortenedSystem = `${systemContent.slice(0, systemContent.length - overflow - 4)}...`;
+      ordered[0] = { role: 'system', content: shortenedSystem };
+      const rebuilt = ordered.map((m) => `<|im_start|>${m.role}\n${m.content}<|im_end|>`);
+      rebuilt.push('<|im_start|>assistant\n');
+      finalPrompt = rebuilt.join('\n');
+    } else {
+      finalPrompt = finalPrompt.slice(-maxPromptChars);
+    }
+  }
+
+  return finalPrompt;
 }
 
 function cleanGeneratedOutput(raw: string): string {
@@ -278,10 +304,13 @@ function cleanGeneratedOutput(raw: string): string {
 
 async function cancelHordeJob(jobId: string, apiKey?: string): Promise<void> {
   try {
-    await fetch(`${AI_HORDE_API_URL}/generate/text/status/${encodeURIComponent(jobId)}`, {
-      method: 'DELETE',
-      headers: getHordeHeaders(apiKey),
-    });
+    await fetchWithCorsFallback(
+      `${AI_HORDE_API_URL}/generate/text/status/${encodeURIComponent(jobId)}`,
+      {
+        method: 'DELETE',
+        headers: getHordeHeaders(apiKey),
+      }
+    );
   } catch {
     // Best-effort cancellation
   }
@@ -311,57 +340,54 @@ export async function generateHordeText(
   params: GenerateHordeParams
 ): Promise<GenerateHordeResult> {
   const headers = getHordeHeaders(params.apiKey);
+  const anon = isAnonymousKey(params.apiKey);
 
-  // Clamp context & response lengths within safe AI Horde worker limits
+  const maxAllowedCtx = anon ? ANON_MAX_CONTEXT_LENGTH : REGISTERED_MAX_CONTEXT_LENGTH;
+  const maxAllowedLen = anon ? ANON_MAX_RESPONSE_LENGTH : REGISTERED_MAX_RESPONSE_LENGTH;
+
   const safeContextLength = Math.max(
-    MIN_SAFE_CONTEXT_LENGTH,
-    Math.min(MAX_SAFE_CONTEXT_LENGTH, Math.round(params.sampling.maxContextLength || 4096))
+    1024,
+    Math.min(maxAllowedCtx, Math.round(params.sampling.maxContextLength || maxAllowedCtx))
   );
   const safeMaxLength = Math.max(
-    MIN_SAFE_RESPONSE_LENGTH,
-    Math.min(MAX_SAFE_RESPONSE_LENGTH, Math.round(params.sampling.maxLength || 400))
+    64,
+    Math.min(maxAllowedLen, Math.round(params.sampling.maxLength || maxAllowedLen))
   );
 
   const prompt = formatMessagesToHordePrompt(
     params.messages,
     safeContextLength,
-    safeMaxLength
+    safeMaxLength,
+    anon ? ANON_MAX_PROMPT_CHARS : undefined
   );
-
-  let targetModels: string[] = [];
-  if (params.autoSelectModel) {
-    targetModels = selectBestRoleplayModels(params.onlineModels);
-  } else {
-    const onlineSet = new Set(params.onlineModels.map((m) => m.name));
-    const stillOnline = params.selectedModels.filter((m) =>
-      onlineSet.size > 0 ? onlineSet.has(m) : Boolean(m.trim())
-    );
-    targetModels =
-      stillOnline.length > 0 ? stillOnline.slice(0, 5) : selectBestRoleplayModels(params.onlineModels);
-  }
 
   const payload: Record<string, unknown> = {
     prompt,
     params: {
+      n: 1,
+      max_context_length: safeContextLength,
+      max_length: safeMaxLength,
       temperature: Math.max(0.05, Math.min(2, Number(params.sampling.temperature) || 0.85)),
       top_p: Math.max(0.05, Math.min(1, Number(params.sampling.topP) || 0.9)),
       top_k: Math.max(0, Math.min(100, Math.round(Number(params.sampling.topK) || 40))),
       rep_pen: Math.max(1.0, Math.min(2.0, Number(params.sampling.repPen) || 1.12)),
-      max_context_length: safeContextLength,
-      max_length: safeMaxLength,
-      singleline: false,
-      stop_sequence: ['<|im_end|>', '<|im_start|>', '\nUser:', '\nالمستخدم:'],
     },
     trusted_workers: false,
     slow_workers: true,
   };
 
-  // Never send an empty `models: []` array; omit completely if empty so AI Horde routes automatically
-  if (targetModels.length > 0) {
-    payload.models = targetModels;
+  // Only include `models` when the user explicitly disabled Auto mode and selected models
+  if (!params.autoSelectModel && params.selectedModels.length > 0) {
+    const onlineSet = new Set(params.onlineModels.map((m) => m.name));
+    const validManual = params.selectedModels
+      .filter((m) => (onlineSet.size > 0 ? onlineSet.has(m) : Boolean(m.trim())))
+      .slice(0, 5);
+    if (validManual.length > 0) {
+      payload.models = validManual;
+    }
   }
 
-  const submitRes = await fetchWithRetry(
+  const submitRes = await fetchWithCorsFallback(
     `${AI_HORDE_API_URL}/generate/text/async`,
     {
       method: 'POST',
@@ -384,11 +410,10 @@ export async function generateHordeText(
   const jobId = submitData.id;
 
   try {
-    // Poll every 2000ms until done or faulted
     while (true) {
       await abortableDelay(2000, params.signal);
 
-      const checkRes = await fetchWithRetry(
+      const checkRes = await fetchWithCorsFallback(
         `${AI_HORDE_API_URL}/generate/text/check/${encodeURIComponent(jobId)}`,
         {
           method: 'GET',
@@ -442,7 +467,7 @@ export async function generateHordeText(
       }
     }
 
-    const statusRes = await fetchWithRetry(
+    const statusRes = await fetchWithCorsFallback(
       `${AI_HORDE_API_URL}/generate/text/status/${encodeURIComponent(jobId)}`,
       {
         method: 'GET',
@@ -511,8 +536,8 @@ export async function summarizeChatWithHorde(params: {
       topP: 0.9,
       topK: 40,
       repPen: 1.08,
-      maxContextLength: 4096,
-      maxLength: 320,
+      maxContextLength: 2048,
+      maxLength: 280,
     },
   });
 

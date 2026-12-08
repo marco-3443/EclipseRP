@@ -1,5 +1,13 @@
 # Changelog
 
+## [v1.8] - 2026-12-08
+### Fixed
+- **Anonymous AI Horde Prompt Trimming & Strict Schema (`src/services/aiHorde.ts`):**
+  - Strictly clamps anonymous (`0000000000`) requests to `max_context_length: 2048`, `max_length: 300`, `n: 1`, and trims the prompt cleanly to `<= 3200` characters (`~900` tokens, preserving System Prompt + Persona + Active Lorebook + latest turns) so AI Horde never rejects with an un-CORS'd HTTP `400`.
+  - Omits the `"models"` field completely in `Auto` mode (only sending `"models"` when manually selected by the user) and strips non-standard fields from `params`.
+- **Automatic CORS Relay Fallback (Works with Brave Shields ON):**
+  - Automatically falls back to `https://corsproxy.io/?url=...` if direct requests to `aihorde.net` hit a browser CORS/network error, exposing exact HTTP status codes and JSON error messages without requiring users to disable Brave Shields.
+
 ## [v1.7] - 2026-12-08
 ### Fixed
 - **AI Horde `Failed to fetch` Root-Cause Fix (`src/services/aiHorde.ts`):**
