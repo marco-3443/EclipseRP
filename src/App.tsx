@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
+  Check,
+  HardDrive,
   Languages,
   Library,
   Menu,
@@ -20,8 +22,16 @@ import { DEFAULT_SETTINGS } from './db/seedData';
 import { translations } from './i18n/translations';
 import { checkHordeStatus } from './services/aiHorde';
 import {
+  linkAutoSaveFile,
+  pullFromGithubGist,
+  pushToGithubGist,
+  reauthorizeAutoSaveFile,
+  runAutoSaveMirror,
+} from './services/backupSync';
+import {
   ActiveTab,
   AppSettings,
+  AutoSaveStatus,
   CharacterCard,
   ChatSession,
   FullBackupPayload,
@@ -78,6 +88,17 @@ export const App: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [navOpenMobile, setNavOpenMobile] = useState(false);
   const [drawerOpenMobile, setDrawerOpenMobile] = useState(false);
+
+  // Zero-loss Auto-Save, Gist Sync & In-Flight Guard
+  const [dataRevision, setDataRevision] = useState(0);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>('saved');
+  const [linkedFileName, setLinkedFileName] = useState<string | null>(null);
+  const [gistSyncing, setGistSyncing] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const markDirty = useCallback(() => {
+    setDataRevision((r) => r + 1);
+  }, []);
 
   const t = translations[settings.uiLanguage];
 
@@ -136,15 +157,150 @@ export const App: React.FC = () => {
         setActiveSessionId(initialSession.id);
       }
 
+      const storedHandle = await dbService.getAutoSaveHandle();
+      if (storedHandle) {
+        setLinkedFileName(storedHandle.fileName);
+      }
+
       setReady(true);
       await refreshHorde(data.settings);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Debounced 3s automatic local mirror (File System Access API + localStorage rolling snapshot)
+  useEffect(() => {
+    if (!ready || dataRevision === 0) return;
+    setAutoSaveStatus('saving');
+    const timer = setTimeout(async () => {
+      const res = await runAutoSaveMirror();
+      setAutoSaveStatus(res.status);
+      if (res.fileName) setLinkedFileName(res.fileName);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [dataRevision, ready]);
+
+  // Debounced 10s automatic Private GitHub Gist Cloud Sync
+  useEffect(() => {
+    if (!ready || dataRevision === 0) return;
+    const cfg = settings.gistSync;
+    if (!cfg?.enabled || !cfg.token?.trim()) return;
+
+    const timer = setTimeout(async () => {
+      setGistSyncing(true);
+      try {
+        const res = await pushToGithubGist(cfg.token, cfg.gistId);
+        const updatedSettings: AppSettings = {
+          ...settings,
+          gistSync: {
+            ...cfg,
+            gistId: res.gistId,
+            lastSyncedAt: res.syncedAt,
+          },
+        };
+        setSettings(updatedSettings);
+        await dbService.saveSettings(updatedSettings);
+      } catch {
+        // Silent background error; user can inspect via Sync Now in Settings
+      } finally {
+        setGistSyncing(false);
+      }
+    }, 10000);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataRevision, ready, settings.gistSync?.enabled, settings.gistSync?.token]);
+
+  // Warn before closing tab if AI generation or backup/sync is in progress
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isGenerating || autoSaveStatus === 'saving' || gistSyncing) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isGenerating, autoSaveStatus, gistSyncing]);
+
   const handleUpdateSettings = async (next: AppSettings) => {
     setSettings(next);
     await dbService.saveSettings(next);
+    markDirty();
+  };
+
+  const handleLinkAutoSaveFile = async () => {
+    const res = await linkAutoSaveFile();
+    setLinkedFileName(res.fileName);
+    setAutoSaveStatus('saved');
+  };
+
+  const handleReauthorizeAutoSave = async () => {
+    const res = await reauthorizeAutoSaveFile();
+    if (res.granted) {
+      setAutoSaveStatus('saved');
+      if (res.fileName) setLinkedFileName(res.fileName);
+    }
+  };
+
+  const handleUnlinkAutoSaveFile = async () => {
+    await dbService.clearAutoSaveHandle();
+    setLinkedFileName(null);
+    setAutoSaveStatus('saved');
+  };
+
+  const handleGistPushNow = async () => {
+    const cfg = settings.gistSync;
+    if (!cfg?.token?.trim()) {
+      throw new Error('GitHub Personal Access Token (gist scope) is required.');
+    }
+    setGistSyncing(true);
+    try {
+      const res = await pushToGithubGist(cfg.token, cfg.gistId);
+      const nextSettings: AppSettings = {
+        ...settings,
+        gistSync: {
+          ...cfg,
+          gistId: res.gistId,
+          lastSyncedAt: res.syncedAt,
+        },
+      };
+      setSettings(nextSettings);
+      await dbService.saveSettings(nextSettings);
+    } finally {
+      setGistSyncing(false);
+    }
+  };
+
+  const handleGistPullNow = async () => {
+    const cfg = settings.gistSync;
+    if (!cfg?.token?.trim()) {
+      throw new Error('GitHub Personal Access Token (gist scope) is required.');
+    }
+    setGistSyncing(true);
+    try {
+      const { payload, gistId } = await pullFromGithubGist(cfg.token, cfg.gistId);
+      await dbService.importAllData(payload);
+      const refreshed = await dbService.initializeIfEmpty();
+      const mergedSettings: AppSettings = {
+        ...refreshed.settings,
+        gistSync: {
+          token: cfg.token,
+          gistId,
+          enabled: cfg.enabled,
+          lastSyncedAt: Date.now(),
+        },
+      };
+      await dbService.saveSettings(mergedSettings);
+      setCharacters(refreshed.characters);
+      setPersonas(refreshed.personas);
+      setLorebooks(refreshed.lorebooks);
+      setSessions(refreshed.sessions);
+      setSettings(mergedSettings);
+      setActiveSessionId(refreshed.sessions[0]?.id ?? '');
+    } finally {
+      setGistSyncing(false);
+    }
   };
 
   const toggleUiLanguage = async () => {
@@ -178,6 +334,7 @@ export const App: React.FC = () => {
     setActiveSessionId(newSession.id);
     setActiveTab('chat');
     setNavOpenMobile(false);
+    markDirty();
   };
 
   const handleResetSession = async (source: ChatSession) => {
@@ -207,6 +364,7 @@ export const App: React.FC = () => {
     );
     if (persist) {
       await dbService.saveSession(updated);
+      markDirty();
     }
   };
 
@@ -223,6 +381,7 @@ export const App: React.FC = () => {
     await dbService.saveSession(branched);
     setSessions((prev) => [branched, ...prev]);
     setActiveSessionId(branched.id);
+    markDirty();
   };
 
   const handleDeleteSession = async (id: string) => {
@@ -232,6 +391,7 @@ export const App: React.FC = () => {
     if (activeSessionId === id) {
       setActiveSessionId(remaining[0]?.id ?? '');
     }
+    markDirty();
   };
 
   const handleSaveCharacter = async (char: CharacterCard) => {
@@ -240,11 +400,13 @@ export const App: React.FC = () => {
       const exists = prev.some((c) => c.id === char.id);
       return exists ? prev.map((c) => (c.id === char.id ? char : c)) : [char, ...prev];
     });
+    markDirty();
   };
 
   const handleDeleteCharacter = async (id: string) => {
     await dbService.deleteCharacter(id);
     setCharacters((prev) => prev.filter((c) => c.id !== id));
+    markDirty();
   };
 
   const handleSavePersona = async (persona: UserPersona) => {
@@ -253,11 +415,13 @@ export const App: React.FC = () => {
       const exists = prev.some((p) => p.id === persona.id);
       return exists ? prev.map((p) => (p.id === persona.id ? persona : p)) : [persona, ...prev];
     });
+    markDirty();
   };
 
   const handleDeletePersona = async (id: string) => {
     await dbService.deletePersona(id);
     setPersonas((prev) => prev.filter((p) => p.id !== id));
+    markDirty();
   };
 
   const handleSaveLorebook = async (book: Lorebook) => {
@@ -266,11 +430,13 @@ export const App: React.FC = () => {
       const exists = prev.some((b) => b.id === book.id);
       return exists ? prev.map((b) => (b.id === book.id ? book : b)) : [book, ...prev];
     });
+    markDirty();
   };
 
   const handleDeleteLorebook = async (id: string) => {
     await dbService.deleteLorebook(id);
     setLorebooks((prev) => prev.filter((b) => b.id !== id));
+    markDirty();
   };
 
   const handleExportBackup = async () => {
@@ -433,6 +599,40 @@ export const App: React.FC = () => {
           <div style={{ flex: 1 }} />
         )}
 
+        {!sidebarCollapsed && (
+          <div style={{ padding: '0 8px 6px' }}>
+            <button
+              className="rail-status-bar"
+              style={{ height: 28, fontSize: '0.7rem' }}
+              title={linkedFileName || t.settings.autoSaveSection}
+              onClick={() => {
+                if (autoSaveStatus === 'needs_permission') {
+                  void handleReauthorizeAutoSave();
+                } else {
+                  setActiveTab('settings');
+                }
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                {autoSaveStatus === 'saving' || gistSyncing ? (
+                  <RefreshCw size={11} className="spin" />
+                ) : autoSaveStatus === 'needs_permission' ? (
+                  <HardDrive size={11} color="var(--status-warn)" />
+                ) : (
+                  <Check size={11} color="var(--status-ok)" />
+                )}
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {autoSaveStatus === 'saving' || gistSyncing
+                    ? t.settings.autoSavingBadge
+                    : autoSaveStatus === 'needs_permission'
+                      ? t.settings.needsPermissionBadge
+                      : `${t.settings.autoSavedBadge}${linkedFileName ? ` • ${linkedFileName}` : ''}`}
+                </span>
+              </span>
+            </button>
+          </div>
+        )}
+
         <div className="rail-footer">
           {!sidebarCollapsed && (
             <button
@@ -483,6 +683,7 @@ export const App: React.FC = () => {
             onNavigateCharacters={() => setActiveTab('characters')}
             drawerOpenMobile={drawerOpenMobile}
             onToggleDrawerMobile={() => setDrawerOpenMobile((v) => !v)}
+            onGeneratingChange={setIsGenerating}
             t={t}
           />
         )}
@@ -548,6 +749,14 @@ export const App: React.FC = () => {
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
             onRestorePresetLibrary={handleRestorePresetLibrary}
+            autoSaveStatus={autoSaveStatus}
+            linkedFileName={linkedFileName}
+            onLinkAutoSaveFile={handleLinkAutoSaveFile}
+            onReauthorizeAutoSave={handleReauthorizeAutoSave}
+            onUnlinkAutoSaveFile={handleUnlinkAutoSaveFile}
+            gistSyncing={gistSyncing}
+            onGistPushNow={handleGistPushNow}
+            onGistPullNow={handleGistPullNow}
             t={t}
           />
         )}

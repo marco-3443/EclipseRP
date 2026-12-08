@@ -11,9 +11,9 @@ import { PRESET_CHARACTERS, PRESET_LOREBOOKS, PRESET_PERSONAS } from './presetLi
 import { AI_HORDE_ANON_KEY, APP_VERSION } from '../config/version';
 
 const DB_NAME = 'ai-roleplay-lorebook-engine-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
-export type StoreName = 'characters' | 'personas' | 'lorebooks' | 'sessions' | 'settings';
+export type StoreName = 'characters' | 'personas' | 'lorebooks' | 'sessions' | 'settings' | 'meta';
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -35,9 +35,23 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('settings')) {
         db.createObjectStore('settings', { keyPath: 'id' });
       }
+      if (!db.objectStoreNames.contains('meta')) {
+        db.createObjectStore('meta', { keyPath: 'id' });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+  });
+}
+
+async function getByIdFromStore<T>(storeName: StoreName, id: string): Promise<T | null> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.get(id);
+    req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
+    req.onerror = () => reject(req.error);
   });
 }
 
@@ -216,6 +230,10 @@ export const dbService = {
           ? rawSettings.lorebookTokenBudget
           : DEFAULT_SETTINGS.lorebookTokenBudget,
       sampling: migratedSampling,
+      gistSync:
+        rawSettings.gistSync && typeof rawSettings.gistSync === 'object'
+          ? (rawSettings.gistSync as AppSettings['gistSync'])
+          : undefined,
     };
 
     if (settingsChanged) {
@@ -287,6 +305,27 @@ export const dbService = {
   deleteSession: (id: string) => deleteFromStore('sessions', id),
 
   saveSettings: (settings: AppSettings) => putInStore('settings', settings),
+
+  async saveAutoSaveHandle(handle: unknown, fileName: string): Promise<void> {
+    await putInStore('meta', {
+      id: 'autosave_file_handle',
+      handle,
+      fileName,
+      updatedAt: Date.now(),
+    });
+  },
+
+  async getAutoSaveHandle(): Promise<{ handle: unknown; fileName: string } | null> {
+    const rec = await getByIdFromStore<{ id: string; handle: unknown; fileName: string }>(
+      'meta',
+      'autosave_file_handle'
+    );
+    return rec ? { handle: rec.handle, fileName: rec.fileName } : null;
+  },
+
+  async clearAutoSaveHandle(): Promise<void> {
+    await deleteFromStore('meta', 'autosave_file_handle');
+  },
 
   /**
    * Restores or loads all built-in preset worlds, personas, and lorebooks by unique preset ID

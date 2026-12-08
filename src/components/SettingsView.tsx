@@ -1,18 +1,24 @@
 import React, { useState } from 'react';
 import {
+  CloudDownload,
+  CloudUpload,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
+  HardDrive,
   RefreshCw,
   RotateCcw,
+  Unlink,
   Upload,
 } from 'lucide-react';
 import { AI_HORDE_ANON_KEY, AI_HORDE_REGISTER_URL } from '../config/version';
 import { DEFAULT_SETTINGS } from '../db/seedData';
 import { TranslationStrings } from '../i18n/translations';
+import { isFileSystemAccessSupported } from '../services/backupSync';
 import {
   AppSettings,
+  AutoSaveStatus,
   HordeConnectionStatus,
   HordeModelInfo,
   ResponseLanguageMode,
@@ -28,6 +34,14 @@ interface SettingsViewProps {
   onExportBackup: () => Promise<void>;
   onImportBackup: (file: File) => Promise<void>;
   onRestorePresetLibrary: () => Promise<void>;
+  autoSaveStatus: AutoSaveStatus;
+  linkedFileName: string | null;
+  onLinkAutoSaveFile: () => Promise<void>;
+  onReauthorizeAutoSave: () => Promise<void>;
+  onUnlinkAutoSaveFile: () => Promise<void>;
+  gistSyncing: boolean;
+  onGistPushNow: () => Promise<void>;
+  onGistPullNow: () => Promise<void>;
   t: TranslationStrings;
 }
 
@@ -41,10 +55,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onExportBackup,
   onImportBackup,
   onRestorePresetLibrary,
+  autoSaveStatus,
+  linkedFileName,
+  onLinkAutoSaveFile,
+  onReauthorizeAutoSave,
+  onUnlinkAutoSaveFile,
+  gistSyncing,
+  onGistPushNow,
+  onGistPullNow,
   t,
 }) => {
   const [showKey, setShowKey] = useState(false);
+  const [showGistToken, setShowGistToken] = useState(false);
   const [backupNotice, setBackupNotice] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [gistNotice, setGistNotice] = useState<{ text: string; isError?: boolean } | null>(null);
+  const fsSupported = isFileSystemAccessSupported();
+
+  const gistCfg = settings.gistSync ?? { token: '', gistId: '', enabled: false };
+
+  const updateGistConfig = (patch: Partial<NonNullable<AppSettings['gistSync']>>) => {
+    onUpdateSettings({
+      ...settings,
+      gistSync: {
+        ...gistCfg,
+        ...patch,
+      },
+    });
+  };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -399,11 +436,172 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Section 4: Full Data Backup & Preset Restore */}
+        {/* Section 4: Zero-Loss Local Auto-Save Mirror */}
+        <div className="flat-panel">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <strong style={{ fontSize: '0.94rem' }}>{t.settings.autoSaveSection}</strong>
+            {linkedFileName && (
+              <span className="mono-badge">
+                <HardDrive size={11} />
+                {t.settings.linkedFileLabel}: {linkedFileName}
+              </span>
+            )}
+          </div>
+          <p className="form-hint" style={{ margin: 0 }}>
+            {fsSupported ? t.settings.autoSaveDesc : t.settings.fsUnsupportedHint}
+          </p>
+          <div className="studio-actions">
+            {fsSupported && (
+              <button
+                className="btn btn-primary"
+                onClick={async () => {
+                  try {
+                    await onLinkAutoSaveFile();
+                    setBackupNotice({ text: `${t.settings.autoSavedBadge}: eclipserp-autosave.json` });
+                  } catch (err) {
+                    if ((err as Error).name !== 'AbortError') {
+                      setBackupNotice({ text: String(err), isError: true });
+                    }
+                  }
+                }}
+              >
+                <HardDrive size={14} />
+                <span>{t.settings.linkAutoSaveFile}</span>
+              </button>
+            )}
+            {linkedFileName && autoSaveStatus === 'needs_permission' && (
+              <button className="btn" onClick={onReauthorizeAutoSave}>
+                <RefreshCw size={14} />
+                <span>{t.settings.reauthorizeFile}</span>
+              </button>
+            )}
+            {linkedFileName && (
+              <button className="btn btn-danger" onClick={onUnlinkAutoSaveFile}>
+                <Unlink size={14} />
+                <span>{t.settings.unlinkFile}</span>
+              </button>
+            )}
+            <button className="btn" onClick={onExportBackup}>
+              <Download size={14} />
+              <span>{t.settings.quickExport}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Section 5: Private GitHub Gist Cloud Sync (PC <-> Tablet) */}
+        <div className="flat-panel">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <strong style={{ fontSize: '0.94rem' }}>{t.settings.gistSection}</strong>
+            {gistCfg.lastSyncedAt && (
+              <span className="mono-badge">
+                {t.settings.gistLastSynced}: {new Date(gistCfg.lastSyncedAt).toLocaleTimeString()}
+              </span>
+            )}
+          </div>
+          <p className="form-hint" style={{ margin: 0 }}>
+            {t.settings.gistDesc}
+          </p>
+
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label">{t.settings.gistTokenLabel}</label>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input
+                  type={showGistToken ? 'text' : 'password'}
+                  className="form-input"
+                  style={{ fontFamily: 'var(--font-mono)' }}
+                  dir="ltr"
+                  placeholder="ghp_..."
+                  value={gistCfg.token}
+                  onChange={(e) => updateGistConfig({ token: e.target.value })}
+                />
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setShowGistToken((v) => !v)}
+                >
+                  {showGistToken ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">{t.settings.gistIdLabel}</label>
+              <input
+                className="form-input"
+                style={{ fontFamily: 'var(--font-mono)' }}
+                dir="ltr"
+                placeholder={t.settings.gistIdPlaceholder}
+                value={gistCfg.gistId}
+                onChange={(e) => updateGistConfig({ gistId: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="sub-card">
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={gistCfg.enabled}
+                onChange={(e) => updateGistConfig({ enabled: e.target.checked })}
+              />
+              <span style={{ fontSize: '0.84rem', fontWeight: 500 }}>{t.settings.gistEnableAuto}</span>
+            </label>
+          </div>
+
+          <div className="studio-actions">
+            <button
+              className="btn btn-primary"
+              disabled={gistSyncing || !gistCfg.token.trim()}
+              onClick={async () => {
+                setGistNotice(null);
+                try {
+                  await onGistPushNow();
+                  setGistNotice({ text: t.settings.gistSyncSuccess });
+                } catch (err) {
+                  setGistNotice({
+                    text: err instanceof Error ? err.message : String(err),
+                    isError: true,
+                  });
+                }
+              }}
+            >
+              <CloudUpload size={14} />
+              <span>{t.settings.gistSyncNow}</span>
+            </button>
+            <button
+              className="btn"
+              disabled={gistSyncing || !gistCfg.token.trim()}
+              onClick={async () => {
+                setGistNotice(null);
+                try {
+                  await onGistPullNow();
+                  setGistNotice({ text: t.settings.gistRestoreSuccess });
+                } catch (err) {
+                  setGistNotice({
+                    text: err instanceof Error ? err.message : String(err),
+                    isError: true,
+                  });
+                }
+              }}
+            >
+              <CloudDownload size={14} />
+              <span>{t.settings.gistRestoreCloud}</span>
+            </button>
+          </div>
+
+          {gistNotice && (
+            <div className={`notice-bar ${gistNotice.isError ? 'error' : 'success'}`}>
+              {gistNotice.text}
+            </div>
+          )}
+        </div>
+
+        {/* Section 6: Full Data Backup & Preset Restore */}
         <div className="flat-panel">
           <strong style={{ fontSize: '0.94rem' }}>{t.settings.backupSection}</strong>
           <div className="studio-actions">
-            <button className="btn btn-primary" onClick={onExportBackup}>
+            <button className="btn" onClick={onExportBackup}>
               <Download size={14} />
               <span>{t.settings.exportAll}</span>
             </button>

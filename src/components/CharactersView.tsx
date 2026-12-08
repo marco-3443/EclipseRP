@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Copy,
   FileUp,
   MessageSquarePlus,
@@ -25,8 +27,6 @@ interface CharactersViewProps {
   onRestorePresetLibrary: () => Promise<void>;
   t: TranslationStrings;
 }
-
-type EditorSection = 'profile' | 'greetings' | 'links';
 
 function createBlankCharacter(): CharacterCard {
   const now = Date.now();
@@ -65,7 +65,7 @@ export const CharactersView: React.FC<CharactersViewProps> = ({
   const [draft, setDraft] = useState<CharacterCard | null>(
     characters.find((c) => c.id === initialSelectedId) ?? characters[0] ?? null
   );
-  const [section, setSection] = useState<EditorSection>('profile');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<{ text: string; isError?: boolean } | null>(null);
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export const CharactersView: React.FC<CharactersViewProps> = ({
     const fresh = createBlankCharacter();
     setSelectedId(fresh.id);
     setDraft(fresh);
-    setSection('profile');
+    setAdvancedOpen(false);
     setStatusNotice(null);
   };
 
@@ -239,6 +239,7 @@ export const CharactersView: React.FC<CharactersViewProps> = ({
         <div className="studio-header">
           <div>
             <h2 className="studio-title">{t.characters.title}</h2>
+            <p className="studio-subtitle">{t.characters.standaloneHint}</p>
           </div>
           <div className="studio-actions">
             <label className="btn">
@@ -369,240 +370,250 @@ export const CharactersView: React.FC<CharactersViewProps> = ({
                 </div>
               )}
 
-              {/* Segmented Section Tabs */}
-              <div>
-                <div className="segmented-control">
-                  <button
-                    className={`segmented-tab ${section === 'profile' ? 'active' : ''}`}
-                    onClick={() => setSection('profile')}
-                  >
-                    {t.characters.personality}
-                  </button>
-                  <button
-                    className={`segmented-tab ${section === 'greetings' ? 'active' : ''}`}
-                    onClick={() => setSection('greetings')}
-                  >
-                    {t.characters.firstGreeting}
-                  </button>
-                  <button
-                    className={`segmented-tab ${section === 'links' ? 'active' : ''}`}
-                    onClick={() => setSection('links')}
-                  >
-                    {t.characters.linkedLorebooks} &amp; {t.characters.shortcuts}
-                  </button>
-                </div>
+              {/* Quick Standalone Bot Essentials (Name, Personality/Prompt, First Greeting) */}
+              <div className="form-group">
+                <label className="form-label">{t.characters.name}</label>
+                <input
+                  className="form-input"
+                  dir="auto"
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
               </div>
 
-              {section === 'profile' && (
-                <>
-                  <div className="form-grid-2">
-                    <div className="form-group">
-                      <label className="form-label">{t.characters.name}</label>
-                      <input
-                        className="form-input"
-                        dir="auto"
-                        value={draft.name}
-                        onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">{t.characters.charTitle}</label>
-                      <input
-                        className="form-input"
-                        dir="auto"
-                        value={draft.title}
-                        onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                      />
-                    </div>
-                  </div>
+              <div className="form-group">
+                <label className="form-label">{t.characters.personality}</label>
+                <textarea
+                  className="form-textarea"
+                  dir="auto"
+                  style={{ minHeight: 110 }}
+                  value={draft.personality}
+                  onChange={(e) => setDraft({ ...draft, personality: e.target.value })}
+                />
+              </div>
 
-                  <div className="sub-card">
-                    <label className="checkbox-row">
-                      <input
-                        type="checkbox"
-                        checked={draft.antiGodmodding}
-                        onChange={(e) => setDraft({ ...draft, antiGodmodding: e.target.checked })}
-                      />
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>
-                          {t.characters.antiGodmodding}
-                        </div>
-                        <div className="form-hint">{t.characters.antiGodmoddingDesc}</div>
+              <div className="form-group">
+                <label className="form-label">{t.characters.firstGreeting}</label>
+                <textarea
+                  className="form-textarea"
+                  dir="auto"
+                  style={{ minHeight: 120 }}
+                  value={draft.firstGreeting}
+                  onChange={(e) => setDraft({ ...draft, firstGreeting: e.target.value })}
+                />
+              </div>
+
+              {/* Optional Collapsible Advanced World / Lorebook / Powers Settings */}
+              <div
+                style={{
+                  border: '1px solid var(--border-hairline)',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--bg-canvas)',
+                }}
+              >
+                <button
+                  type="button"
+                  className="accordion-trigger"
+                  onClick={() => setAdvancedOpen((v) => !v)}
+                >
+                  <span>{t.characters.advancedWorldSettings}</span>
+                  {advancedOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </button>
+
+                {advancedOpen && (
+                  <div
+                    style={{
+                      padding: '12px 14px 16px',
+                      borderTop: '1px solid var(--border-hairline)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 14,
+                    }}
+                  >
+                    <div className="form-grid-2">
+                      <div className="form-group">
+                        <label className="form-label">{t.characters.charTitle}</label>
+                        <input
+                          className="form-input"
+                          dir="auto"
+                          value={draft.title}
+                          onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                        />
                       </div>
-                    </label>
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">{t.characters.systemRules}</label>
-                    <textarea
-                      className="form-textarea"
-                      dir="auto"
-                      value={draft.systemRules}
-                      onChange={(e) => setDraft({ ...draft, systemRules: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">{t.characters.personality}</label>
-                    <textarea
-                      className="form-textarea"
-                      dir="auto"
-                      value={draft.personality}
-                      onChange={(e) => setDraft({ ...draft, personality: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">{t.characters.scenario}</label>
-                    <textarea
-                      className="form-textarea"
-                      dir="auto"
-                      value={draft.scenario}
-                      onChange={(e) => setDraft({ ...draft, scenario: e.target.value })}
-                    />
-                  </div>
-                </>
-              )}
-
-              {section === 'greetings' && (
-                <>
-                  <div className="form-group">
-                    <label className="form-label">{t.characters.firstGreeting}</label>
-                    <textarea
-                      className="form-textarea"
-                      dir="auto"
-                      style={{ minHeight: 140 }}
-                      value={draft.firstGreeting}
-                      onChange={(e) => setDraft({ ...draft, firstGreeting: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <label className="form-label">{t.characters.alternateGreetings}</label>
-                      <button className="btn btn-sm" onClick={addAlternateGreeting}>
-                        <Plus size={13} />
-                        <span>{t.characters.addGreeting}</span>
-                      </button>
+                      <div className="form-group">
+                        <label className="form-label">{t.characters.recommendedPersona}</label>
+                        <select
+                          className="form-select"
+                          value={draft.recommendedPersonaId || ''}
+                          onChange={(e) =>
+                            setDraft({ ...draft, recommendedPersonaId: e.target.value })
+                          }
+                        >
+                          <option value="">{t.common.none}</option>
+                          {personas.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                    {(draft.alternateGreetings ?? []).length > 0 && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {(draft.alternateGreetings ?? []).map((alt, idx) => (
-                          <div key={idx} className="sub-card">
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span className="mono-badge">
-                                {t.characters.greetingIndexLabel} #{idx + 2}
-                              </span>
-                              <button className="icon-btn danger" onClick={() => removeAlternateGreeting(idx)}>
-                                <Trash2 size={13} />
-                              </button>
+
+                    <div className="sub-card">
+                      <label className="checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={draft.antiGodmodding}
+                          onChange={(e) =>
+                            setDraft({ ...draft, antiGodmodding: e.target.checked })
+                          }
+                        />
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>
+                            {t.characters.antiGodmodding}
+                          </div>
+                          <div className="form-hint">{t.characters.antiGodmoddingDesc}</div>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">{t.characters.systemRules}</label>
+                      <textarea
+                        className="form-textarea"
+                        dir="auto"
+                        value={draft.systemRules}
+                        onChange={(e) => setDraft({ ...draft, systemRules: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">{t.characters.scenario}</label>
+                      <textarea
+                        className="form-textarea"
+                        dir="auto"
+                        value={draft.scenario}
+                        onChange={(e) => setDraft({ ...draft, scenario: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <label className="form-label">{t.characters.alternateGreetings}</label>
+                        <button className="btn btn-sm" onClick={addAlternateGreeting}>
+                          <Plus size={13} />
+                          <span>{t.characters.addGreeting}</span>
+                        </button>
+                      </div>
+                      {(draft.alternateGreetings ?? []).length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {(draft.alternateGreetings ?? []).map((alt, idx) => (
+                            <div key={idx} className="sub-card">
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span className="mono-badge">
+                                  {t.characters.greetingIndexLabel} #{idx + 2}
+                                </span>
+                                <button
+                                  className="icon-btn danger"
+                                  onClick={() => removeAlternateGreeting(idx)}
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                              <textarea
+                                className="form-textarea"
+                                dir="auto"
+                                value={alt}
+                                onChange={(e) => updateAlternateGreeting(idx, e.target.value)}
+                              />
                             </div>
-                            <textarea
-                              className="form-textarea"
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">{t.characters.exampleDialogs}</label>
+                      <textarea
+                        className="form-textarea"
+                        dir="auto"
+                        value={draft.exampleDialogs}
+                        onChange={(e) => setDraft({ ...draft, exampleDialogs: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">{t.characters.linkedLorebooks}</label>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {lorebooks.length === 0 ? (
+                          <span className="form-hint">{t.common.none}</span>
+                        ) : (
+                          lorebooks.map((lb) => (
+                            <label
+                              key={lb.id}
+                              className="sub-card checkbox-row"
+                              style={{ padding: '8px 12px' }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={draft.linkedLorebookIds.includes(lb.id)}
+                                onChange={() => toggleLorebook(lb.id)}
+                              />
+                              <span style={{ fontSize: '0.82rem' }} dir="auto">
+                                {lb.name}
+                              </span>
+                            </label>
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <label className="form-label">{t.characters.shortcuts}</label>
+                        <button className="btn btn-sm" onClick={addShortcut}>
+                          <Plus size={13} />
+                          <span>{t.characters.addShortcut}</span>
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {draft.shortcuts.map((sc) => (
+                          <div
+                            key={sc.id}
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: '1fr 2fr auto',
+                              gap: 8,
+                              alignItems: 'center',
+                            }}
+                          >
+                            <input
+                              className="form-input"
                               dir="auto"
-                              value={alt}
-                              onChange={(e) => updateAlternateGreeting(idx, e.target.value)}
+                              placeholder={t.characters.shortcutLabel}
+                              value={sc.label}
+                              onChange={(e) => updateShortcut(sc.id, 'label', e.target.value)}
                             />
+                            <input
+                              className="form-input"
+                              dir="auto"
+                              placeholder={t.characters.shortcutContent}
+                              value={sc.content}
+                              onChange={(e) => updateShortcut(sc.id, 'content', e.target.value)}
+                            />
+                            <button
+                              className="icon-btn danger"
+                              onClick={() => removeShortcut(sc.id)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           </div>
                         ))}
                       </div>
-                    )}
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">{t.characters.exampleDialogs}</label>
-                    <textarea
-                      className="form-textarea"
-                      dir="auto"
-                      value={draft.exampleDialogs}
-                      onChange={(e) => setDraft({ ...draft, exampleDialogs: e.target.value })}
-                    />
-                  </div>
-                </>
-              )}
-
-              {section === 'links' && (
-                <>
-                  <div className="form-group">
-                    <label className="form-label">{t.characters.recommendedPersona}</label>
-                    <select
-                      className="form-select"
-                      value={draft.recommendedPersonaId || ''}
-                      onChange={(e) => setDraft({ ...draft, recommendedPersonaId: e.target.value })}
-                    >
-                      <option value="">{t.common.none}</option>
-                      {personas.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">{t.characters.linkedLorebooks}</label>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {lorebooks.length === 0 ? (
-                        <span className="form-hint">{t.common.none}</span>
-                      ) : (
-                        lorebooks.map((lb) => (
-                          <label key={lb.id} className="sub-card checkbox-row" style={{ padding: '8px 12px' }}>
-                            <input
-                              type="checkbox"
-                              checked={draft.linkedLorebookIds.includes(lb.id)}
-                              onChange={() => toggleLorebook(lb.id)}
-                            />
-                            <span style={{ fontSize: '0.82rem' }} dir="auto">
-                              {lb.name}
-                            </span>
-                          </label>
-                        ))
-                      )}
                     </div>
                   </div>
-
-                  <div className="form-group">
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <label className="form-label">{t.characters.shortcuts}</label>
-                      <button className="btn btn-sm" onClick={addShortcut}>
-                        <Plus size={13} />
-                        <span>{t.characters.addShortcut}</span>
-                      </button>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {draft.shortcuts.map((sc) => (
-                        <div
-                          key={sc.id}
-                          style={{
-                            display: 'grid',
-                            gridTemplateColumns: '1fr 2fr auto',
-                            gap: 8,
-                            alignItems: 'center',
-                          }}
-                        >
-                          <input
-                            className="form-input"
-                            dir="auto"
-                            placeholder={t.characters.shortcutLabel}
-                            value={sc.label}
-                            onChange={(e) => updateShortcut(sc.id, 'label', e.target.value)}
-                          />
-                          <input
-                            className="form-input"
-                            dir="auto"
-                            placeholder={t.characters.shortcutContent}
-                            value={sc.content}
-                            onChange={(e) => updateShortcut(sc.id, 'content', e.target.value)}
-                          />
-                          <button className="icon-btn danger" onClick={() => removeShortcut(sc.id)}>
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
+                )}
+              </div>
             </div>
           ) : (
             <div className="flat-panel">

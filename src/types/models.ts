@@ -104,6 +104,15 @@ export interface SamplingSettings {
   maxLength: number;
 }
 
+export interface GistSyncConfig {
+  token: string;
+  gistId: string;
+  enabled: boolean;
+  lastSyncedAt?: number;
+}
+
+export type AutoSaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'needs_permission';
+
 export interface AppSettings {
   id: 'global';
   uiLanguage: UILanguage;
@@ -115,6 +124,7 @@ export interface AppSettings {
   scanDepth: number;
   lorebookTokenBudget: number;
   sampling: SamplingSettings;
+  gistSync?: GistSyncConfig;
 }
 
 export type HordeConnectionStatus = 'checking' | 'connected' | 'disconnected';

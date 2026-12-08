@@ -135,6 +135,8 @@ export interface TranslationStrings {
     shortcutContent: string;
     saveSuccess: string;
     emptyList: string;
+    standaloneHint: string;
+    advancedWorldSettings: string;
   };
   personas: {
     title: string;
@@ -145,6 +147,7 @@ export interface TranslationStrings {
     pronouns: string;
     universe: string;
     universePlaceholder: string;
+    standaloneUniverseDefault: string;
     avatar: string;
     publicDesc: string;
     hiddenState: string;
@@ -192,6 +195,28 @@ export interface TranslationStrings {
     importSuccess: string;
     importError: string;
     resetDefaults: string;
+    autoSaveSection: string;
+    autoSaveDesc: string;
+    linkAutoSaveFile: string;
+    reauthorizeFile: string;
+    unlinkFile: string;
+    linkedFileLabel: string;
+    quickExport: string;
+    fsUnsupportedHint: string;
+    autoSavedBadge: string;
+    autoSavingBadge: string;
+    needsPermissionBadge: string;
+    gistSection: string;
+    gistDesc: string;
+    gistTokenLabel: string;
+    gistIdLabel: string;
+    gistIdPlaceholder: string;
+    gistEnableAuto: string;
+    gistSyncNow: string;
+    gistRestoreCloud: string;
+    gistSyncSuccess: string;
+    gistRestoreSuccess: string;
+    gistLastSynced: string;
   };
   inspector: {
     title: string;
@@ -357,6 +382,8 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       shortcutContent: 'النص المُدرج (مثال: *يفعّل تقنية النسخ*)',
       saveSuccess: 'تم حفظ الشخصية في قاعدة البيانات المحلية.',
       emptyList: 'لا توجد شخصيات. أنشئ شخصية جديدة للبدء.',
+      standaloneHint: 'لإنشاء بوت مستقل سريعاً: املأ الاسم والشخصية والرسالة الافتتاحية فقط.',
+      advancedWorldSettings: 'إعدادات متقدمة اختيارية (عالم / موسوعة / قدرات)',
     },
     personas: {
       title: 'إدارة البيرسونا (شخصيات المستخدم)',
@@ -365,8 +392,9 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       activeBadge: 'نشطة',
       name: 'الاسم',
       pronouns: 'الضمائر',
-      universe: 'العالم / القصة التابعة',
-      universePlaceholder: 'مثال: عالم ناروتو (Naruto World)',
+      universe: 'العالم / القصة التابعة (اختياري)',
+      universePlaceholder: 'شخصية عامة / بدون عالم محدد',
+      standaloneUniverseDefault: 'شخصية عامة / بدون عالم محدد',
       avatar: 'الصورة الرمزية',
       publicDesc: 'الوصف الظاهر (المعروف للشخصيات)',
       hiddenState: 'الحالة الخفية / القوى الكامنة',
@@ -415,6 +443,31 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       importSuccess: 'تمت استعادة النسخة الاحتياطية بنجاح.',
       importError: 'ملف النسخ الاحتياطي غير صالح.',
       resetDefaults: 'استعادة الإعدادات الافتراضية',
+      autoSaveSection: 'النسخ الاحتياطي التلقائي المحلي (Auto-Save Mirror)',
+      autoSaveDesc:
+        'اربط ملف eclipserp-autosave.json مرة واحدة ليقوم EclipseRP بحفظ كامل بياناتك تلقائياً كل 3 ثوانٍ عند أي تعديل، مع نسخة احتياطية متجددة في المتصفح.',
+      linkAutoSaveFile: 'ربط ملف حفظ تلقائي (eclipserp-autosave.json)',
+      reauthorizeFile: 'تجديد إذن الكتابة للملف',
+      unlinkFile: 'فصل الملف',
+      linkedFileLabel: 'الملف المرتبط',
+      quickExport: 'تصدير سريع (.json)',
+      fsUnsupportedHint:
+        'هذا المتصفح لا يدعم File System Access API؛ يتم حفظ نسخة متجددة تلقائياً في localStorage ويمكنك استخدام التصدير السريع أو مزامنة GitHub Gist.',
+      autoSavedBadge: 'محفوظ تلقائياً',
+      autoSavingBadge: 'جارٍ الحفظ...',
+      needsPermissionBadge: 'انقر لتجديد إذن الحفظ',
+      gistSection: 'مزامنة GitHub Gist السحابية الخاصة (PC ↔ Tablet)',
+      gistDesc:
+        'أدخل GitHub Personal Access Token (بصلاحية gist فقط) لمزامنة جميع الشخصيات والمحادثات تلقائياً داخل Gist خاص (سري) بين الحاسوب والتابلت.',
+      gistTokenLabel: 'GitHub Personal Access Token (صلاحية gist)',
+      gistIdLabel: 'معرّف Gist الخاص (تلقائي عند أول مزامنة)',
+      gistIdPlaceholder: 'يُنشأ تلقائياً أو ألصق Gist ID للمزامنة من جهاز آخر',
+      gistEnableAuto: 'تفعيل المزامنة السحابية التلقائية (كل 10 ثوانٍ بعد أي تعديل)',
+      gistSyncNow: 'مزامنة الآن (رفع للسحابة)',
+      gistRestoreCloud: 'استعادة من السحابة',
+      gistSyncSuccess: 'تمت المزامنة السحابية بنجاح إلى Gist خاص.',
+      gistRestoreSuccess: 'تمت استعادة البيانات من السحابة بنجاح.',
+      gistLastSynced: 'آخر مزامنة',
     },
     inspector: {
       title: 'فاحص السياق الكامل (Prompt Inspector)',
@@ -588,6 +641,8 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       shortcutContent: 'Text (e.g., *performs Clone Jutsu*)',
       saveSuccess: 'Character saved to IndexedDB.',
       emptyList: 'No characters yet. Create one to begin.',
+      standaloneHint: 'Quick standalone bot: fill in Name, Personality / Prompt, and First Greeting only.',
+      advancedWorldSettings: 'Optional Advanced World Settings (World / Lorebook / Powers)',
     },
     personas: {
       title: 'User Persona Manager',
@@ -596,8 +651,9 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       activeBadge: 'Active',
       name: 'Name',
       pronouns: 'Pronouns',
-      universe: 'Universe / Story',
-      universePlaceholder: 'e.g., Naruto World / Jujutsu Kaisen',
+      universe: 'Universe / Story (Optional)',
+      universePlaceholder: 'Standalone / General',
+      standaloneUniverseDefault: 'Standalone / General',
       avatar: 'Avatar',
       publicDesc: 'Public Description',
       hiddenState: 'Hidden / Latent State',
@@ -646,6 +702,31 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       importSuccess: 'Backup restored successfully.',
       importError: 'Invalid backup file.',
       resetDefaults: 'Reset Defaults',
+      autoSaveSection: 'Zero-Loss Auto-Save File Mirror',
+      autoSaveDesc:
+        'Link eclipserp-autosave.json once to silently mirror your full IndexedDB snapshot on every edit (3s debounce), alongside a rolling browser snapshot.',
+      linkAutoSaveFile: 'Link Auto-Save File (eclipserp-autosave.json)',
+      reauthorizeFile: 'Re-grant File Write Permission',
+      unlinkFile: 'Unlink File',
+      linkedFileLabel: 'Linked File',
+      quickExport: 'Quick Export (.json)',
+      fsUnsupportedHint:
+        'This browser does not support File System Access API. A rolling snapshot is maintained in localStorage — use Quick Export or Private GitHub Gist Sync.',
+      autoSavedBadge: 'Auto-saved',
+      autoSavingBadge: 'Saving...',
+      needsPermissionBadge: 'Click to resume auto-save',
+      gistSection: 'Private GitHub Gist Cloud Sync (PC ↔ Tablet)',
+      gistDesc:
+        'Paste a GitHub Personal Access Token (gist scope) to automatically sync all characters, lorebooks, and chats to a private Gist across devices.',
+      gistTokenLabel: 'GitHub Personal Access Token (gist scope)',
+      gistIdLabel: 'Private Gist ID (auto-created on first sync)',
+      gistIdPlaceholder: 'Auto-created or paste Gist ID from another device',
+      gistEnableAuto: 'Enable Automatic Cloud Sync (10s debounce after edits)',
+      gistSyncNow: 'Sync Now (Push)',
+      gistRestoreCloud: 'Restore from Cloud',
+      gistSyncSuccess: 'Synced successfully to your private GitHub Gist.',
+      gistRestoreSuccess: 'Cloud backup restored cleanly from GitHub Gist.',
+      gistLastSynced: 'Last synced',
     },
     inspector: {
       title: 'Context & Prompt Inspector',

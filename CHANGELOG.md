@@ -1,5 +1,12 @@
 # Changelog
 
+## [v2.0] - 2026-12-08
+### Added
+- **Zero-Loss Automatic Local File Mirror:** Added File System Access API auto-backup (`Link Auto-Save File` -> `eclipserp-autosave.json`) storing the `FileSystemFileHandle` in IndexedDB (`v2` non-destructive `meta` store) and silently writing debounced (`3s`) full snapshots on every edit, alongside a `localStorage` rolling snapshot fallback for mobile/tablet browsers and a sidebar auto-save status indicator.
+- **Private GitHub Gist Cloud Sync (PC <-> Tablet):** Added optional private GitHub Gist sync (`eclipserp-cloud-backup.json`) in Settings using a user-provided GitHub PAT (`gist` scope) with automatic debounced (`10s`) background sync plus 1-click **Sync Now** and **Restore from Cloud** actions.
+- **Unsaved / In-Flight Tab Guard (`beforeunload`):** Prevents accidental tab closure while an AI Horde generation or backup/sync write is in progress.
+- **Effortless Standalone Characters & Optional Persona Universe:** Streamlined the Character/Bot Creator so creating a standalone bot requires only **Name**, **Personality / Prompt**, and **First Greeting**, tucking World/Lorebook/Scenario/Shortcuts into an optional collapsible **Advanced World Settings** accordion; Persona `Universe / Story` now cleanly defaults to `Standalone / General` when left blank.
+
 ## [v1.9] - 2026-12-08
 ### Redesigned (Complete UI Overhaul — Precision Dark SaaS)
 - **Flat Matte Design System (`#09090B` / `#111114` / `1px solid #222228`):** Completely removed all legacy glowing neon borders, heavy drop-shadows, and gradient cards, replacing `src/styles/theme.css` and `src/styles/app.css` with a sharp, editorial dark SaaS design system paired with `Inter`, `Plus Jakarta Sans`, `IBM Plex Sans Arabic`, and `JetBrains Mono`.

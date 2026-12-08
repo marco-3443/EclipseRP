@@ -113,11 +113,9 @@ export const PersonasView: React.FC<PersonasViewProps> = ({
                   <div style={{ fontWeight: 600, fontSize: '0.84rem' }} dir="auto">
                     {p.name}
                   </div>
-                  {p.universe && (
-                    <div className="persona-universe-badge" dir="auto">
-                      {p.universe}
-                    </div>
-                  )}
+                  <div className="persona-universe-badge" dir="auto">
+                    {p.universe?.trim() || t.personas.standaloneUniverseDefault}
+                  </div>
                   {p.pronouns && (
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 2 }}>
                       {p.pronouns}

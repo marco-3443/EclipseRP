@@ -54,6 +54,7 @@ interface ChatViewProps {
   onNavigateCharacters: () => void;
   drawerOpenMobile: boolean;
   onToggleDrawerMobile: () => void;
+  onGeneratingChange?: (generating: boolean) => void;
   t: TranslationStrings;
 }
 
@@ -71,6 +72,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   onNavigateCharacters,
   drawerOpenMobile,
   onToggleDrawerMobile,
+  onGeneratingChange,
   t,
 }) => {
   const [input, setInput] = useState('');
@@ -169,6 +171,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [session?.messages.length, isStreaming]);
+
+  useEffect(() => {
+    onGeneratingChange?.(isStreaming);
+  }, [isStreaming, onGeneratingChange]);
 
   const stopStreaming = () => {
     abortRef.current?.abort();
@@ -720,11 +726,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       <div className="persona-primary-name" dir="auto">
                         {activePersona?.name || t.common.none}
                       </div>
-                      {activePersona?.universe && (
-                        <div className="persona-universe-badge" dir="auto">
-                          {activePersona.universe}
-                        </div>
-                      )}
+                      <div className="persona-universe-badge" dir="auto">
+                        {activePersona?.universe?.trim() || t.personas.standaloneUniverseDefault}
+                      </div>
                     </div>
                     {personaMenuOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                   </button>
@@ -746,11 +750,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
                             <div className="persona-primary-name" dir="auto">
                               {p.name}
                             </div>
-                            {p.universe && (
-                              <div className="persona-universe-badge" dir="auto">
-                                {p.universe}
-                              </div>
-                            )}
+                            <div className="persona-universe-badge" dir="auto">
+                              {p.universe?.trim() || t.personas.standaloneUniverseDefault}
+                            </div>
                           </button>
                         );
                       })}
