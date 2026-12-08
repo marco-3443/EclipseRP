@@ -26,6 +26,8 @@ interface CharactersViewProps {
   t: TranslationStrings;
 }
 
+type EditorSection = 'profile' | 'greetings' | 'links';
+
 function createBlankCharacter(): CharacterCard {
   const now = Date.now();
   return {
@@ -63,6 +65,7 @@ export const CharactersView: React.FC<CharactersViewProps> = ({
   const [draft, setDraft] = useState<CharacterCard | null>(
     characters.find((c) => c.id === initialSelectedId) ?? characters[0] ?? null
   );
+  const [section, setSection] = useState<EditorSection>('profile');
   const [statusNotice, setStatusNotice] = useState<{ text: string; isError?: boolean } | null>(null);
 
   useEffect(() => {
@@ -95,6 +98,7 @@ export const CharactersView: React.FC<CharactersViewProps> = ({
     const fresh = createBlankCharacter();
     setSelectedId(fresh.id);
     setDraft(fresh);
+    setSection('profile');
     setStatusNotice(null);
   };
 
@@ -126,6 +130,7 @@ export const CharactersView: React.FC<CharactersViewProps> = ({
       ...draft,
       id: `char-${now}-${Math.random().toString(36).slice(2, 6)}`,
       name: `${draft.name} (Copy)`,
+      isPreset: false,
       createdAt: now,
       updatedAt: now,
     };
@@ -230,328 +235,381 @@ export const CharactersView: React.FC<CharactersViewProps> = ({
 
   return (
     <div className="studio-page">
-      <div className="studio-header">
-        <h2 className="studio-title">{t.characters.title}</h2>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <label className="btn">
-            <FileUp size={15} />
-            {t.characters.importCard}
-            <input type="file" accept=".json,.png" hidden onChange={handleImportCard} />
-          </label>
-          <button className="btn btn-cyan" onClick={handleRestoreLibrary}>
-            <RotateCcw size={15} />
-            {t.characters.restoreLibrary}
-          </button>
-          <button className="btn btn-primary" onClick={handleCreateNew}>
-            <Plus size={16} />
-            {t.characters.createNew}
-          </button>
+      <div className="studio-container">
+        <div className="studio-header">
+          <div>
+            <h2 className="studio-title">{t.characters.title}</h2>
+          </div>
+          <div className="studio-actions">
+            <label className="btn">
+              <FileUp size={14} />
+              <span>{t.characters.importCard}</span>
+              <input type="file" accept=".json,.png" hidden onChange={handleImportCard} />
+            </label>
+            <button className="btn" onClick={handleRestoreLibrary}>
+              <RotateCcw size={14} />
+              <span>{t.characters.restoreLibrary}</span>
+            </button>
+            <button className="btn btn-primary" onClick={handleCreateNew}>
+              <Plus size={14} />
+              <span>{t.characters.createNew}</span>
+            </button>
+          </div>
         </div>
-      </div>
 
-      <div className="studio-grid">
-        <div className="list-panel">
-          {characters.length === 0 ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', padding: 8 }}>
-              {t.characters.emptyList}
-            </p>
-          ) : (
-            characters.map((char) => (
-              <div
-                key={char.id}
-                className={`list-card ${selectedId === char.id ? 'active' : ''}`}
-                onClick={() => selectCharacter(char)}
-              >
-                <div className="avatar-circle">
-                  {char.avatar ? <img src={char.avatar} alt={char.name} /> : <User size={18} />}
-                </div>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{char.name}</div>
-                  {char.title && (
+        <div className="studio-split">
+          <div className="list-panel">
+            {characters.length === 0 ? (
+              <p className="form-hint" style={{ padding: 8 }}>
+                {t.characters.emptyList}
+              </p>
+            ) : (
+              characters.map((char) => (
+                <div
+                  key={char.id}
+                  className={`list-item-card ${selectedId === char.id ? 'active' : ''}`}
+                  onClick={() => selectCharacter(char)}
+                >
+                  <div className="avatar-frame">
+                    {char.avatar ? <img src={char.avatar} alt={char.name} /> : <User size={16} />}
+                  </div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <div
                       style={{
-                        fontSize: '0.76rem',
-                        color: 'var(--text-muted)',
+                        fontWeight: 600,
+                        fontSize: '0.84rem',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                       }}
+                      dir="auto"
                     >
-                      {char.title}
+                      {char.name}
                     </div>
-                  )}
+                    {char.title && (
+                      <div
+                        style={{
+                          fontSize: '0.72rem',
+                          color: 'var(--text-muted)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                        dir="auto"
+                      >
+                        {char.title}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
-          )}
-        </div>
+              ))
+            )}
+          </div>
 
-        {draft ? (
-          <div className="editor-panel">
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div className="avatar-circle lg">
-                  {draft.avatar ? <img src={draft.avatar} alt={draft.name} /> : <User size={26} />}
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <label className="btn">
-                    <Upload size={15} />
-                    {t.characters.uploadAvatar}
-                    <input type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
-                  </label>
-                  {draft.avatar && (
-                    <button className="btn" onClick={() => setDraft({ ...draft, avatar: '' })}>
-                      {t.characters.clearAvatar}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  className="btn btn-cyan"
-                  onClick={async () => {
-                    await handleSave();
-                    onStartChatWith({ ...draft, updatedAt: Date.now() });
-                  }}
-                >
-                  <MessageSquarePlus size={15} />
-                  {t.characters.startChat}
-                </button>
-                <button className="btn" onClick={handleDuplicate}>
-                  <Copy size={15} />
-                  {t.characters.duplicate}
-                </button>
-                <button className="btn btn-danger" onClick={handleDelete}>
-                  <Trash2 size={15} />
-                  {t.characters.delete}
-                </button>
-                <button className="btn btn-primary" onClick={handleSave}>
-                  <Save size={15} />
-                  {t.common.save}
-                </button>
-              </div>
-            </div>
-
-            {statusNotice && (
+          {draft ? (
+            <div className="flat-panel">
               <div
                 style={{
-                  color: statusNotice.isError ? 'var(--status-err)' : 'var(--status-ok)',
-                  fontSize: '0.86rem',
-                  fontWeight: 600,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 12,
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  paddingBottom: 14,
+                  borderBottom: '1px solid var(--border-hairline)',
                 }}
               >
-                {statusNotice.isError ? '✕ ' : '✓ '}
-                {statusNotice.text}
-              </div>
-            )}
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div className="form-group">
-                <label className="form-label">{t.characters.name}</label>
-                <input
-                  className="form-input"
-                  dir="auto"
-                  value={draft.name}
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">{t.characters.charTitle}</label>
-                <input
-                  className="form-input"
-                  dir="auto"
-                  value={draft.title}
-                  onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="drawer-card">
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={draft.antiGodmodding}
-                  onChange={(e) => setDraft({ ...draft, antiGodmodding: e.target.checked })}
-                />
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>
-                    {t.characters.antiGodmodding}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="avatar-frame lg">
+                    {draft.avatar ? <img src={draft.avatar} alt={draft.name} /> : <User size={22} />}
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    {t.characters.antiGodmoddingDesc}
-                  </div>
-                </div>
-              </label>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.characters.systemRules}</label>
-              <textarea
-                className="form-textarea"
-                dir="auto"
-                value={draft.systemRules}
-                onChange={(e) => setDraft({ ...draft, systemRules: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.characters.personality}</label>
-              <textarea
-                className="form-textarea"
-                dir="auto"
-                value={draft.personality}
-                onChange={(e) => setDraft({ ...draft, personality: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.characters.scenario}</label>
-              <textarea
-                className="form-textarea"
-                dir="auto"
-                value={draft.scenario}
-                onChange={(e) => setDraft({ ...draft, scenario: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.characters.firstGreeting}</label>
-              <textarea
-                className="form-textarea"
-                dir="auto"
-                style={{ minHeight: 120 }}
-                value={draft.firstGreeting}
-                onChange={(e) => setDraft({ ...draft, firstGreeting: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <label className="form-label">{t.characters.alternateGreetings}</label>
-                <button className="btn" onClick={addAlternateGreeting}>
-                  <Plus size={14} />
-                  {t.characters.addGreeting}
-                </button>
-              </div>
-              {(draft.alternateGreetings ?? []).length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {(draft.alternateGreetings ?? []).map((alt, idx) => (
-                    <div key={idx} className="drawer-card" style={{ gap: 6 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span className="form-label">
-                          {t.characters.greetingIndexLabel} #{idx + 2}
-                        </span>
-                        <button className="icon-btn danger" onClick={() => removeAlternateGreeting(idx)}>
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                      <textarea
-                        className="form-textarea"
-                        dir="auto"
-                        value={alt}
-                        onChange={(e) => updateAlternateGreeting(idx, e.target.value)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.characters.recommendedPersona}</label>
-              <select
-                className="form-select"
-                value={draft.recommendedPersonaId || ''}
-                onChange={(e) => setDraft({ ...draft, recommendedPersonaId: e.target.value })}
-              >
-                <option value="">{t.common.none}</option>
-                {personas.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.characters.exampleDialogs}</label>
-              <textarea
-                className="form-textarea"
-                dir="auto"
-                value={draft.exampleDialogs}
-                onChange={(e) => setDraft({ ...draft, exampleDialogs: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.characters.linkedLorebooks}</label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                {lorebooks.length === 0 ? (
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                    {t.common.none}
-                  </span>
-                ) : (
-                  lorebooks.map((lb) => (
-                    <label key={lb.id} className="drawer-card checkbox-row" style={{ padding: '8px 12px' }}>
-                      <input
-                        type="checkbox"
-                        checked={draft.linkedLorebookIds.includes(lb.id)}
-                        onChange={() => toggleLorebook(lb.id)}
-                      />
-                      <span style={{ fontSize: '0.85rem' }}>{lb.name}</span>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <label className="btn btn-sm">
+                      <Upload size={13} />
+                      <span>{t.characters.uploadAvatar}</span>
+                      <input type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
                     </label>
-                  ))
-                )}
-              </div>
-            </div>
+                    {draft.avatar && (
+                      <button className="btn btn-sm" onClick={() => setDraft({ ...draft, avatar: '' })}>
+                        {t.characters.clearAvatar}
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-            <div className="form-group">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <label className="form-label">{t.characters.shortcuts}</label>
-                <button className="btn" onClick={addShortcut}>
-                  <Plus size={14} />
-                  {t.characters.addShortcut}
-                </button>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {draft.shortcuts.map((sc) => (
-                  <div
-                    key={sc.id}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 2fr auto',
-                      gap: 8,
-                      alignItems: 'center',
+                <div className="studio-actions">
+                  <button
+                    className="btn btn-sm"
+                    onClick={async () => {
+                      await handleSave();
+                      onStartChatWith({ ...draft, updatedAt: Date.now() });
                     }}
                   >
-                    <input
-                      className="form-input"
-                      dir="auto"
-                      placeholder={t.characters.shortcutLabel}
-                      value={sc.label}
-                      onChange={(e) => updateShortcut(sc.id, 'label', e.target.value)}
-                    />
-                    <input
-                      className="form-input"
-                      dir="auto"
-                      placeholder={t.characters.shortcutContent}
-                      value={sc.content}
-                      onChange={(e) => updateShortcut(sc.id, 'content', e.target.value)}
-                    />
-                    <button className="icon-btn danger" onClick={() => removeShortcut(sc.id)}>
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                ))}
+                    <MessageSquarePlus size={13} />
+                    <span>{t.characters.startChat}</span>
+                  </button>
+                  <button className="btn btn-sm" onClick={handleDuplicate}>
+                    <Copy size={13} />
+                    <span>{t.characters.duplicate}</span>
+                  </button>
+                  <button className="btn btn-sm btn-danger" onClick={handleDelete}>
+                    <Trash2 size={13} />
+                    <span>{t.characters.delete}</span>
+                  </button>
+                  <button className="btn btn-sm btn-primary" onClick={handleSave}>
+                    <Save size={13} />
+                    <span>{t.common.save}</span>
+                  </button>
+                </div>
               </div>
+
+              {statusNotice && (
+                <div className={`notice-bar ${statusNotice.isError ? 'error' : 'success'}`}>
+                  {statusNotice.text}
+                </div>
+              )}
+
+              {/* Segmented Section Tabs */}
+              <div>
+                <div className="segmented-control">
+                  <button
+                    className={`segmented-tab ${section === 'profile' ? 'active' : ''}`}
+                    onClick={() => setSection('profile')}
+                  >
+                    {t.characters.personality}
+                  </button>
+                  <button
+                    className={`segmented-tab ${section === 'greetings' ? 'active' : ''}`}
+                    onClick={() => setSection('greetings')}
+                  >
+                    {t.characters.firstGreeting}
+                  </button>
+                  <button
+                    className={`segmented-tab ${section === 'links' ? 'active' : ''}`}
+                    onClick={() => setSection('links')}
+                  >
+                    {t.characters.linkedLorebooks} &amp; {t.characters.shortcuts}
+                  </button>
+                </div>
+              </div>
+
+              {section === 'profile' && (
+                <>
+                  <div className="form-grid-2">
+                    <div className="form-group">
+                      <label className="form-label">{t.characters.name}</label>
+                      <input
+                        className="form-input"
+                        dir="auto"
+                        value={draft.name}
+                        onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">{t.characters.charTitle}</label>
+                      <input
+                        className="form-input"
+                        dir="auto"
+                        value={draft.title}
+                        onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sub-card">
+                    <label className="checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={draft.antiGodmodding}
+                        onChange={(e) => setDraft({ ...draft, antiGodmodding: e.target.checked })}
+                      />
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>
+                          {t.characters.antiGodmodding}
+                        </div>
+                        <div className="form-hint">{t.characters.antiGodmoddingDesc}</div>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">{t.characters.systemRules}</label>
+                    <textarea
+                      className="form-textarea"
+                      dir="auto"
+                      value={draft.systemRules}
+                      onChange={(e) => setDraft({ ...draft, systemRules: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">{t.characters.personality}</label>
+                    <textarea
+                      className="form-textarea"
+                      dir="auto"
+                      value={draft.personality}
+                      onChange={(e) => setDraft({ ...draft, personality: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">{t.characters.scenario}</label>
+                    <textarea
+                      className="form-textarea"
+                      dir="auto"
+                      value={draft.scenario}
+                      onChange={(e) => setDraft({ ...draft, scenario: e.target.value })}
+                    />
+                  </div>
+                </>
+              )}
+
+              {section === 'greetings' && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">{t.characters.firstGreeting}</label>
+                    <textarea
+                      className="form-textarea"
+                      dir="auto"
+                      style={{ minHeight: 140 }}
+                      value={draft.firstGreeting}
+                      onChange={(e) => setDraft({ ...draft, firstGreeting: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <label className="form-label">{t.characters.alternateGreetings}</label>
+                      <button className="btn btn-sm" onClick={addAlternateGreeting}>
+                        <Plus size={13} />
+                        <span>{t.characters.addGreeting}</span>
+                      </button>
+                    </div>
+                    {(draft.alternateGreetings ?? []).length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {(draft.alternateGreetings ?? []).map((alt, idx) => (
+                          <div key={idx} className="sub-card">
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <span className="mono-badge">
+                                {t.characters.greetingIndexLabel} #{idx + 2}
+                              </span>
+                              <button className="icon-btn danger" onClick={() => removeAlternateGreeting(idx)}>
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                            <textarea
+                              className="form-textarea"
+                              dir="auto"
+                              value={alt}
+                              onChange={(e) => updateAlternateGreeting(idx, e.target.value)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">{t.characters.exampleDialogs}</label>
+                    <textarea
+                      className="form-textarea"
+                      dir="auto"
+                      value={draft.exampleDialogs}
+                      onChange={(e) => setDraft({ ...draft, exampleDialogs: e.target.value })}
+                    />
+                  </div>
+                </>
+              )}
+
+              {section === 'links' && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">{t.characters.recommendedPersona}</label>
+                    <select
+                      className="form-select"
+                      value={draft.recommendedPersonaId || ''}
+                      onChange={(e) => setDraft({ ...draft, recommendedPersonaId: e.target.value })}
+                    >
+                      <option value="">{t.common.none}</option>
+                      {personas.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">{t.characters.linkedLorebooks}</label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {lorebooks.length === 0 ? (
+                        <span className="form-hint">{t.common.none}</span>
+                      ) : (
+                        lorebooks.map((lb) => (
+                          <label key={lb.id} className="sub-card checkbox-row" style={{ padding: '8px 12px' }}>
+                            <input
+                              type="checkbox"
+                              checked={draft.linkedLorebookIds.includes(lb.id)}
+                              onChange={() => toggleLorebook(lb.id)}
+                            />
+                            <span style={{ fontSize: '0.82rem' }} dir="auto">
+                              {lb.name}
+                            </span>
+                          </label>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <label className="form-label">{t.characters.shortcuts}</label>
+                      <button className="btn btn-sm" onClick={addShortcut}>
+                        <Plus size={13} />
+                        <span>{t.characters.addShortcut}</span>
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {draft.shortcuts.map((sc) => (
+                        <div
+                          key={sc.id}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 2fr auto',
+                            gap: 8,
+                            alignItems: 'center',
+                          }}
+                        >
+                          <input
+                            className="form-input"
+                            dir="auto"
+                            placeholder={t.characters.shortcutLabel}
+                            value={sc.label}
+                            onChange={(e) => updateShortcut(sc.id, 'label', e.target.value)}
+                          />
+                          <input
+                            className="form-input"
+                            dir="auto"
+                            placeholder={t.characters.shortcutContent}
+                            value={sc.content}
+                            onChange={(e) => updateShortcut(sc.id, 'content', e.target.value)}
+                          />
+                          <button className="icon-btn danger" onClick={() => removeShortcut(sc.id)}>
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
-          </div>
-        ) : (
-          <div className="editor-panel">
-            <p style={{ color: 'var(--text-muted)' }}>{t.characters.emptyList}</p>
-          </div>
-        )}
+          ) : (
+            <div className="flat-panel">
+              <p className="form-hint">{t.characters.emptyList}</p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

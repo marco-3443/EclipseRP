@@ -20,55 +20,49 @@ export const ContextInspectorModal: React.FC<ContextInspectorModalProps> = ({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" style={{ maxWidth: 860 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Eye size={20} color="#7c5cff" />
-            <strong>{t.inspector.title}</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Eye size={16} color="var(--text-secondary)" />
+            <strong style={{ fontSize: '0.9rem' }}>{t.inspector.title}</strong>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label={t.inspector.close}>
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         <div className="modal-body">
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-              gap: 10,
-            }}
-          >
-            <div className="drawer-card">
+          <div className="form-grid-3">
+            <div className="sub-card">
               <span className="form-label">{t.inspector.totalTokens}</span>
-              <strong style={{ color: 'var(--accent-cyan)', fontSize: '1.1rem' }}>
+              <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '1.05rem' }}>
                 ~{assembled.totalEstimatedTokens}
               </strong>
             </div>
-            <div className="drawer-card">
+            <div className="sub-card">
               <span className="form-label">{t.inspector.systemTokens}</span>
-              <strong>~{assembled.systemTokens}</strong>
+              <strong style={{ fontFamily: 'var(--font-mono)' }}>~{assembled.systemTokens}</strong>
             </div>
-            <div className="drawer-card">
+            <div className="sub-card">
               <span className="form-label">{t.inspector.loreTokens}</span>
-              <strong>~{assembled.lorebookTokens}</strong>
+              <strong style={{ fontFamily: 'var(--font-mono)' }}>~{assembled.lorebookTokens}</strong>
             </div>
-            <div className="drawer-card">
+            <div className="sub-card">
               <span className="form-label">{t.inspector.historyTokens}</span>
-              <strong>~{assembled.historyTokens}</strong>
+              <strong style={{ fontFamily: 'var(--font-mono)' }}>~{assembled.historyTokens}</strong>
             </div>
           </div>
 
           <div className="form-group">
             <span className="form-label">{t.inspector.triggeredList}</span>
             {assembled.triggeredEntries.length === 0 ? (
-              <div className="drawer-card" style={{ color: 'var(--text-muted)' }}>
+              <div className="sub-card" style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
                 {t.chat.noTriggeredEntries}
               </div>
             ) : (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {assembled.triggeredEntries.map((item) => (
-                  <span key={item.entry.id} className="tag-badge">
+                  <span key={item.entry.id} className="mono-badge">
                     {item.entry.name} ({item.matchedKeys.join(', ')})
                   </span>
                 ))}
@@ -80,18 +74,19 @@ export const ContextInspectorModal: React.FC<ContextInspectorModalProps> = ({
             <span className="form-label">{t.inspector.rawMessages}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {assembled.messages.map((m, i) => (
-                <div key={i} className="drawer-card">
-                  <div className="drawer-label">
-                    <span className="tag-badge">{m.role.toUpperCase()}</span>
+                <div key={i} className="sub-card">
+                  <div>
+                    <span className="mono-badge">{m.role.toUpperCase()}</span>
                   </div>
                   <pre
                     style={{
                       margin: 0,
                       whiteSpace: 'pre-wrap',
                       wordBreak: 'break-word',
-                      fontSize: '0.82rem',
-                      lineHeight: 1.55,
-                      color: 'var(--text-primary)',
+                      fontSize: '0.8rem',
+                      lineHeight: 1.6,
+                      color: 'var(--text-secondary)',
+                      fontFamily: 'inherit',
                     }}
                     dir="auto"
                   >

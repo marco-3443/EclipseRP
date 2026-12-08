@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Cloud,
   Download,
   ExternalLink,
   Eye,
@@ -79,26 +78,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="studio-page">
-      <div className="studio-header">
-        <h2 className="studio-title">{t.settings.title}</h2>
-        <button
-          className="btn"
-          onClick={() =>
-            onUpdateSettings({
-              ...DEFAULT_SETTINGS,
-              uiLanguage: settings.uiLanguage,
-              activePersonaId: settings.activePersonaId,
-            })
-          }
-        >
-          <RotateCcw size={15} />
-          {t.settings.resetDefaults}
-        </button>
-      </div>
+      <div className="studio-container" style={{ maxWidth: 880 }}>
+        <div className="studio-header">
+          <div>
+            <h2 className="studio-title">{t.settings.title}</h2>
+          </div>
+          <button
+            className="btn"
+            onClick={() =>
+              onUpdateSettings({
+                ...DEFAULT_SETTINGS,
+                uiLanguage: settings.uiLanguage,
+                activePersonaId: settings.activePersonaId,
+              })
+            }
+          >
+            <RotateCcw size={14} />
+            <span>{t.settings.resetDefaults}</span>
+          </button>
+        </div>
 
-      <div style={{ display: 'grid', gap: 20, maxWidth: 920 }}>
-        {/* AI Horde Cloud API & Model Selection */}
-        <div className="editor-panel">
+        {/* Section 1: AI Horde Cloud API & Model Mode */}
+        <div className="flat-panel">
           <div
             style={{
               display: 'flex',
@@ -108,20 +109,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               gap: 10,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Cloud size={18} color="var(--accent-cyan)" />
-              <strong>{t.settings.hordeSection}</strong>
-              <span className="tag-badge">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: '0.94rem' }}>{t.settings.hordeSection}</strong>
+              <span className="mono-badge">
+                <span className={`status-dot ${hordeStatus}`} />
                 {hordeStatus === 'connected'
-                  ? `${hordeModels.length} ${t.horde.modelsOnline} • ${hordeTotalWorkers} ${t.horde.workersOnline}`
+                  ? `${hordeModels.length} ${t.horde.modelsOnline} · ${hordeTotalWorkers} ${t.horde.workersOnline}`
                   : hordeStatus === 'checking'
                     ? t.horde.checking
                     : t.horde.disconnected}
               </span>
             </div>
-            <button className="btn btn-cyan" onClick={onRefreshHorde}>
-              <RefreshCw size={15} />
-              {t.settings.refreshModels}
+            <button className="btn btn-sm" onClick={onRefreshHorde}>
+              <RefreshCw size={13} className={hordeStatus === 'checking' ? 'spin' : ''} />
+              <span>{t.settings.refreshModels}</span>
             </button>
           </div>
 
@@ -131,7 +132,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <input
                 type={showKey ? 'text' : 'password'}
                 className="form-input"
-                style={{ flex: 1, minWidth: 220 }}
+                style={{ flex: 1, minWidth: 220, fontFamily: 'var(--font-mono)' }}
                 dir="ltr"
                 value={settings.hordeApiKey}
                 onChange={(e) => onUpdateSettings({ ...settings, hordeApiKey: e.target.value })}
@@ -142,7 +143,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={() => setShowKey((v) => !v)}
                 aria-label="Toggle API key visibility"
               >
-                {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                {showKey ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
               <button
                 type="button"
@@ -152,21 +153,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {t.horde.resetAnonKey}
               </button>
             </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            <div className="form-hint">
               {t.horde.apiKeyHint}{' '}
               <a
                 href={AI_HORDE_REGISTER_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                style={{
+                  color: 'var(--text-primary)',
+                  textDecoration: 'underline',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
               >
                 {t.horde.registerLinkText}
-                <ExternalLink size={12} />
+                <ExternalLink size={11} />
               </a>
             </div>
           </div>
 
-          <div className="drawer-card">
+          <div className="sub-card">
             <label className="checkbox-row">
               <input
                 type="checkbox"
@@ -176,10 +183,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }
               />
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{t.horde.autoBestLabel}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  {t.horde.autoBestDesc}
-                </div>
+                <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>{t.horde.autoBestLabel}</div>
+                <div className="form-hint">{t.horde.autoBestDesc}</div>
               </div>
             </label>
           </div>
@@ -188,18 +193,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="form-group">
               <label className="form-label">{t.horde.manualModelsLabel}</label>
               {hordeModels.length === 0 ? (
-                <div className="drawer-card" style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                  {t.horde.noModelsOnline}
-                </div>
+                <div className="sub-card form-hint">{t.horde.noModelsOnline}</div>
               ) : (
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
                     gap: 8,
                     maxHeight: 240,
                     overflowY: 'auto',
-                    padding: 4,
                   }}
                 >
                   {hordeModels.map((m) => {
@@ -207,10 +209,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     return (
                       <label
                         key={m.name}
-                        className="drawer-card checkbox-row"
+                        className="sub-card checkbox-row"
                         style={{
                           padding: '8px 10px',
-                          borderColor: checked ? 'var(--accent-violet)' : undefined,
+                          borderColor: checked ? 'var(--border-active)' : undefined,
                         }}
                       >
                         <input
@@ -221,8 +223,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div
                             style={{
-                              fontSize: '0.8rem',
-                              fontWeight: 600,
+                              fontSize: '0.78rem',
+                              fontWeight: 500,
+                              fontFamily: 'var(--font-mono)',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
@@ -232,8 +235,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           >
                             {m.name}
                           </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                            {m.count} {t.horde.workersOnline} • ETA ~{m.eta}
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                            {m.count} {t.horde.workersOnline} · ~{m.eta}
                             {t.horde.secondsUnit}
                           </div>
                         </div>
@@ -246,13 +249,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
         </div>
 
-        {/* Sampling Parameters */}
-        <div className="editor-panel">
-          <strong>{t.settings.samplingSection}</strong>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        {/* Section 2: Sampling Parameters */}
+        <div className="flat-panel">
+          <strong style={{ fontSize: '0.94rem' }}>{t.settings.samplingSection}</strong>
+          <div className="form-grid-3">
             <div className="form-group">
               <label className="form-label">
-                {t.settings.temperature}: <strong>{settings.sampling.temperature}</strong>
+                {t.settings.temperature}:{' '}
+                <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                  {settings.sampling.temperature}
+                </span>
               </label>
               <input
                 type="range"
@@ -266,7 +272,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div className="form-group">
               <label className="form-label">
-                {t.settings.topP}: <strong>{settings.sampling.topP}</strong>
+                {t.settings.topP}:{' '}
+                <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                  {settings.sampling.topP}
+                </span>
               </label>
               <input
                 type="range"
@@ -307,12 +316,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="number"
                 step="256"
                 min="1024"
-                max="16384"
+                max="4096"
                 className="form-input"
                 dir="ltr"
                 value={settings.sampling.maxContextLength}
                 onChange={(e) =>
-                  updateSampling('maxContextLength', parseInt(e.target.value || '4096', 10))
+                  updateSampling('maxContextLength', parseInt(e.target.value || '2048', 10))
                 }
               />
             </div>
@@ -323,20 +332,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="number"
                 step="32"
                 min="64"
-                max="1024"
+                max="450"
                 className="form-input"
                 dir="ltr"
                 value={settings.sampling.maxLength}
-                onChange={(e) => updateSampling('maxLength', parseInt(e.target.value || '450', 10))}
+                onChange={(e) => updateSampling('maxLength', parseInt(e.target.value || '300', 10))}
               />
             </div>
           </div>
         </div>
 
-        {/* Lorebook Scanner & Default Language */}
-        <div className="editor-panel">
-          <strong>{t.settings.loreScannerSection}</strong>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        {/* Section 3: Lorebook Scanner & Default Language */}
+        <div className="flat-panel">
+          <strong style={{ fontSize: '0.94rem' }}>{t.settings.loreScannerSection}</strong>
+          <div className="form-grid-3">
             <div className="form-group">
               <label className="form-label">{t.settings.defaultResponseLang}</label>
               <select
@@ -390,38 +399,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Full Data Backup */}
-        <div className="editor-panel">
-          <strong>{t.settings.backupSection}</strong>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        {/* Section 4: Full Data Backup & Preset Restore */}
+        <div className="flat-panel">
+          <strong style={{ fontSize: '0.94rem' }}>{t.settings.backupSection}</strong>
+          <div className="studio-actions">
             <button className="btn btn-primary" onClick={onExportBackup}>
-              <Download size={15} />
-              {t.settings.exportAll}
+              <Download size={14} />
+              <span>{t.settings.exportAll}</span>
             </button>
             <label className="btn">
-              <Upload size={15} />
-              {t.settings.importAll}
+              <Upload size={14} />
+              <span>{t.settings.importAll}</span>
               <input type="file" accept=".json" hidden onChange={handleImport} />
             </label>
             <button
-              className="btn btn-cyan"
+              className="btn"
               onClick={async () => {
                 await onRestorePresetLibrary();
                 setBackupNotice({ text: t.library.restoreSuccess });
               }}
             >
-              <RotateCcw size={15} />
-              {t.library.restorePresets}
+              <RotateCcw size={14} />
+              <span>{t.library.restorePresets}</span>
             </button>
           </div>
           {backupNotice && (
-            <div
-              style={{
-                fontSize: '0.86rem',
-                fontWeight: 600,
-                color: backupNotice.isError ? 'var(--status-err)' : 'var(--status-ok)',
-              }}
-            >
+            <div className={`notice-bar ${backupNotice.isError ? 'error' : 'success'}`}>
               {backupNotice.text}
             </div>
           )}

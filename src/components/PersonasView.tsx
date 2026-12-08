@@ -89,147 +89,153 @@ export const PersonasView: React.FC<PersonasViewProps> = ({
 
   return (
     <div className="studio-page">
-      <div className="studio-header">
-        <h2 className="studio-title">{t.personas.title}</h2>
-        <button className="btn btn-primary" onClick={handleCreateNew}>
-          <Plus size={16} />
-          {t.personas.createNew}
-        </button>
-      </div>
-
-      <div className="studio-grid">
-        <div className="list-panel">
-          {personas.map((p) => (
-            <div
-              key={p.id}
-              className={`list-card ${selectedId === p.id ? 'active' : ''}`}
-              onClick={() => selectPersona(p)}
-            >
-              <div className="avatar-circle">
-                {p.avatar ? <img src={p.avatar} alt={p.name} /> : <User size={18} />}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.9rem' }} dir="auto">
-                  {p.name}
-                </div>
-                {p.universe && (
-                  <div className="persona-universe-badge" dir="auto">
-                    {p.universe}
-                  </div>
-                )}
-                {p.pronouns && (
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                    {p.pronouns}
-                  </div>
-                )}
-              </div>
-              {activePersonaId === p.id && <span className="tag-badge">{t.personas.activeBadge}</span>}
-            </div>
-          ))}
+      <div className="studio-container">
+        <div className="studio-header">
+          <h2 className="studio-title">{t.personas.title}</h2>
+          <button className="btn btn-primary" onClick={handleCreateNew}>
+            <Plus size={14} />
+            <span>{t.personas.createNew}</span>
+          </button>
         </div>
 
-        {draft ? (
-          <div className="editor-panel">
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div className="avatar-circle lg">
-                  {draft.avatar ? <img src={draft.avatar} alt={draft.name} /> : <User size={26} />}
+        <div className="studio-split">
+          <div className="list-panel">
+            {personas.map((p) => (
+              <div
+                key={p.id}
+                className={`list-item-card ${selectedId === p.id ? 'active' : ''}`}
+                onClick={() => selectPersona(p)}
+              >
+                <div className="avatar-frame">
+                  {p.avatar ? <img src={p.avatar} alt={p.name} /> : <User size={16} />}
                 </div>
-                <label className="btn">
-                  <Upload size={15} />
-                  {t.characters.uploadAvatar}
-                  <input type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
-                </label>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: '0.84rem' }} dir="auto">
+                    {p.name}
+                  </div>
+                  {p.universe && (
+                    <div className="persona-universe-badge" dir="auto">
+                      {p.universe}
+                    </div>
+                  )}
+                  {p.pronouns && (
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                      {p.pronouns}
+                    </div>
+                  )}
+                </div>
+                {activePersonaId === p.id && <span className="accent-badge">{t.personas.activeBadge}</span>}
+              </div>
+            ))}
+          </div>
+
+          {draft ? (
+            <div className="flat-panel">
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                  paddingBottom: 14,
+                  borderBottom: '1px solid var(--border-hairline)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="avatar-frame lg">
+                    {draft.avatar ? <img src={draft.avatar} alt={draft.name} /> : <User size={22} />}
+                  </div>
+                  <label className="btn btn-sm">
+                    <Upload size={13} />
+                    <span>{t.characters.uploadAvatar}</span>
+                    <input type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
+                  </label>
+                </div>
+
+                <div className="studio-actions">
+                  <button
+                    className="btn btn-sm"
+                    onClick={async () => {
+                      await handleSave();
+                      await onSetActivePersona(draft.id);
+                    }}
+                  >
+                    <CheckCircle2 size={13} />
+                    <span>{t.personas.setActive}</span>
+                  </button>
+                  <button className="btn btn-sm btn-danger" onClick={handleDelete}>
+                    <Trash2 size={13} />
+                    <span>{t.common.delete}</span>
+                  </button>
+                  <button className="btn btn-sm btn-primary" onClick={handleSave}>
+                    <Save size={13} />
+                    <span>{t.common.save}</span>
+                  </button>
+                </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  className="btn btn-cyan"
-                  onClick={async () => {
-                    await handleSave();
-                    await onSetActivePersona(draft.id);
-                  }}
-                >
-                  <CheckCircle2 size={15} />
-                  {t.personas.setActive}
-                </button>
-                <button className="btn btn-danger" onClick={handleDelete}>
-                  <Trash2 size={15} />
-                  {t.common.delete}
-                </button>
-                <button className="btn btn-primary" onClick={handleSave}>
-                  <Save size={15} />
-                  {t.common.save}
-                </button>
-              </div>
-            </div>
+              {savedNotice && <div className="notice-bar success">{t.personas.saveSuccess}</div>}
 
-            {savedNotice && (
-              <div style={{ color: 'var(--status-ok)', fontSize: '0.86rem', fontWeight: 600 }}>
-                ✓ {t.personas.saveSuccess}
+              <div className="form-grid-2">
+                <div className="form-group">
+                  <label className="form-label">{t.personas.name}</label>
+                  <input
+                    className="form-input"
+                    dir="auto"
+                    value={draft.name}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">{t.personas.pronouns}</label>
+                  <input
+                    className="form-input"
+                    dir="auto"
+                    value={draft.pronouns}
+                    onChange={(e) => setDraft({ ...draft, pronouns: e.target.value })}
+                  />
+                </div>
               </div>
-            )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div className="form-group">
-                <label className="form-label">{t.personas.name}</label>
+                <label className="form-label">{t.personas.universe}</label>
                 <input
                   className="form-input"
                   dir="auto"
-                  value={draft.name}
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  placeholder={t.personas.universePlaceholder}
+                  value={draft.universe ?? ''}
+                  onChange={(e) => setDraft({ ...draft, universe: e.target.value })}
                 />
               </div>
+
               <div className="form-group">
-                <label className="form-label">{t.personas.pronouns}</label>
-                <input
-                  className="form-input"
+                <label className="form-label">{t.personas.publicDesc}</label>
+                <textarea
+                  className="form-textarea"
                   dir="auto"
-                  value={draft.pronouns}
-                  onChange={(e) => setDraft({ ...draft, pronouns: e.target.value })}
+                  value={draft.publicDescription}
+                  onChange={(e) => setDraft({ ...draft, publicDescription: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">{t.personas.hiddenState}</label>
+                <span className="form-hint">{t.personas.hiddenStateHint}</span>
+                <textarea
+                  className="form-textarea"
+                  dir="auto"
+                  value={draft.hiddenState}
+                  onChange={(e) => setDraft({ ...draft, hiddenState: e.target.value })}
                 />
               </div>
             </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.personas.universe}</label>
-              <input
-                className="form-input"
-                dir="auto"
-                placeholder={t.personas.universePlaceholder}
-                value={draft.universe ?? ''}
-                onChange={(e) => setDraft({ ...draft, universe: e.target.value })}
-              />
+          ) : (
+            <div className="flat-panel">
+              <p className="form-hint">{t.common.none}</p>
             </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.personas.publicDesc}</label>
-              <textarea
-                className="form-textarea"
-                dir="auto"
-                value={draft.publicDescription}
-                onChange={(e) => setDraft({ ...draft, publicDescription: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.personas.hiddenState}</label>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                {t.personas.hiddenStateHint}
-              </span>
-              <textarea
-                className="form-textarea"
-                dir="auto"
-                value={draft.hiddenState}
-                onChange={(e) => setDraft({ ...draft, hiddenState: e.target.value })}
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="editor-panel">
-            <p style={{ color: 'var(--text-muted)' }}>{t.common.none}</p>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

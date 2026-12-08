@@ -5,6 +5,8 @@ import {
   Library,
   Menu,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   Settings,
@@ -72,13 +74,13 @@ export const App: React.FC = () => {
   const [hordeTotalWorkers, setHordeTotalWorkers] = useState(0);
   const [hordeError, setHordeError] = useState<string | undefined>(undefined);
 
-  // Mobile drawers
+  // Sidebar & Drawer toggles
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [navOpenMobile, setNavOpenMobile] = useState(false);
   const [drawerOpenMobile, setDrawerOpenMobile] = useState(false);
 
   const t = translations[settings.uiLanguage];
 
-  // Sync document dir and lang
   useEffect(() => {
     document.documentElement.dir = settings.uiLanguage === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = settings.uiLanguage;
@@ -97,7 +99,6 @@ export const App: React.FC = () => {
     [settings]
   );
 
-  // Initial IndexedDB hydration + Ollama auto-bind
   useEffect(() => {
     (async () => {
       const data = await dbService.initializeIfEmpty();
@@ -110,7 +111,6 @@ export const App: React.FC = () => {
       if (data.sessions.length > 0) {
         setActiveSessionId(data.sessions[0].id);
       } else if (data.characters.length > 0) {
-        // Create initial session with the first character so user lands directly in RP
         const char = data.characters[0];
         const now = Date.now();
         const recommendedPersona =
@@ -306,182 +306,166 @@ export const App: React.FC = () => {
           height: '100vh',
           display: 'grid',
           placeItems: 'center',
-          background: '#0b0d12',
-          color: '#eef1f8',
+          background: '#09090b',
+          color: '#a1a1aa',
+          fontFamily: 'var(--font-mono)',
+          fontSize: '0.82rem',
         }}
       >
-        Loading IndexedDB...
+        Initializing EclipseRP...
       </div>
     );
   }
 
-  const hordeStatusLabel =
+  const hordeStatusSummary =
     hordeStatus === 'connected'
-      ? `${t.horde.connected} (${hordeModels.length})`
+      ? `AI Horde • ${hordeTotalWorkers} ${t.horde.workersOnline}`
       : hordeStatus === 'checking'
         ? t.horde.checking
         : t.horde.disconnected;
 
+  const navItems: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
+    { id: 'chat', label: t.nav.chat, icon: <MessageSquare size={16} /> },
+    { id: 'library', label: t.nav.library, icon: <Library size={16} /> },
+    { id: 'characters', label: t.nav.characters, icon: <Users size={16} /> },
+    { id: 'personas', label: t.nav.personas, icon: <UserCheck size={16} /> },
+    { id: 'lorebooks', label: t.nav.lorebooks, icon: <BookOpen size={16} /> },
+    { id: 'settings', label: t.nav.settings, icon: <Settings size={16} /> },
+  ];
+
   return (
-    <div className="app-shell">
-      {/* Column 1: Navigation Rail */}
+    <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      {/* Slim Collapsible Navigation Rail */}
       <aside className={`nav-rail ${navOpenMobile ? 'mobile-open' : ''}`}>
-        <div className="rail-header">
+        <div className="rail-top">
           <div className="brand-row">
-            <div className="brand-title">
-              <EclipseLogo size={30} />
-              <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
-                <span>{t.appName}</span>
-                <span style={{ fontSize: '0.67rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-                  {t.appSubtitle}
-                </span>
-              </div>
+            <div className="brand-identity">
+              <EclipseLogo size={24} />
+              {!sidebarCollapsed && <span className="brand-wordmark">{t.appName}</span>}
             </div>
-            <span className="version-badge">{APP_VERSION}</span>
+            {!sidebarCollapsed && <span className="version-pill">{APP_VERSION}</span>}
           </div>
 
-          <div className="rail-controls-row">
-            <button className="lang-toggle-btn" onClick={toggleUiLanguage}>
-              <Languages size={15} />
-              <span>{settings.uiLanguage === 'ar' ? 'English' : 'العربية'}</span>
-            </button>
-          </div>
-
-          <button
-            className="status-pill"
-            title={hordeError || `${hordeTotalWorkers} ${t.horde.workersOnline}`}
-            onClick={() => refreshHorde()}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-              <span className={`status-dot ${hordeStatus}`} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {hordeStatusLabel}
+          {!sidebarCollapsed && (
+            <button
+              className="rail-status-bar"
+              title={hordeError || hordeStatusSummary}
+              onClick={() => refreshHorde()}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                <span className={`status-dot ${hordeStatus}`} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {hordeStatusSummary}
+                </span>
               </span>
-            </span>
-            <RefreshCw size={13} color="var(--accent-cyan)" />
-          </button>
+              <RefreshCw size={12} className={hordeStatus === 'checking' ? 'spin' : ''} />
+            </button>
+          )}
         </div>
 
-        <nav className="nav-tabs">
-          <button
-            className={`nav-tab-btn ${activeTab === 'chat' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('chat');
-              setNavOpenMobile(false);
-            }}
-          >
-            <MessageSquare size={17} />
-            {t.nav.chat}
-          </button>
-          <button
-            className={`nav-tab-btn ${activeTab === 'library' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('library');
-              setNavOpenMobile(false);
-            }}
-          >
-            <Library size={17} />
-            {t.nav.library}
-          </button>
-          <button
-            className={`nav-tab-btn ${activeTab === 'characters' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('characters');
-              setNavOpenMobile(false);
-            }}
-          >
-            <Users size={17} />
-            {t.nav.characters}
-          </button>
-          <button
-            className={`nav-tab-btn ${activeTab === 'personas' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('personas');
-              setNavOpenMobile(false);
-            }}
-          >
-            <UserCheck size={17} />
-            {t.nav.personas}
-          </button>
-          <button
-            className={`nav-tab-btn ${activeTab === 'lorebooks' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('lorebooks');
-              setNavOpenMobile(false);
-            }}
-          >
-            <BookOpen size={17} />
-            {t.nav.lorebooks}
-          </button>
-          <button
-            className={`nav-tab-btn ${activeTab === 'settings' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('settings');
-              setNavOpenMobile(false);
-            }}
-          >
-            <Settings size={17} />
-            {t.nav.settings}
-          </button>
+        <nav className="rail-nav">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              className={`rail-nav-item ${activeTab === item.id ? 'active' : ''}`}
+              title={item.label}
+              onClick={() => {
+                setActiveTab(item.id);
+                setNavOpenMobile(false);
+              }}
+            >
+              {item.icon}
+              {!sidebarCollapsed && <span>{item.label}</span>}
+            </button>
+          ))}
         </nav>
 
-        <div className="sessions-section">
-          <div className="sessions-header">
-            <span>{t.sessions.title}</span>
-            {characters[0] && (
-              <button
-                className="icon-btn"
-                title={t.sessions.newChat}
-                onClick={() => handleStartChatWith(characters[0])}
-              >
-                <Plus size={15} />
-              </button>
-            )}
-          </div>
-          <div className="sessions-list">
-            {sessions.length === 0 ? (
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: 6 }}>
-                {t.sessions.empty}
-              </span>
-            ) : (
-              sessions.map((s) => (
-                <div
-                  key={s.id}
-                  className={`session-item ${s.id === activeSessionId && activeTab === 'chat' ? 'active' : ''}`}
-                  onClick={() => {
-                    setActiveSessionId(s.id);
-                    setActiveTab('chat');
-                    setNavOpenMobile(false);
-                  }}
+        {!sidebarCollapsed ? (
+          <div className="rail-sessions">
+            <div className="rail-section-header">
+              <span>{t.sessions.title}</span>
+              {characters[0] && (
+                <button
+                  className="icon-btn"
+                  style={{ width: 24, height: 24 }}
+                  title={t.sessions.newChat}
+                  onClick={() => handleStartChatWith(characters[0])}
                 >
-                  <span className="session-item-title">{s.title || t.sessions.untitled}</span>
-                  <button
-                    className="icon-btn danger"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteSession(s.id);
+                  <Plus size={14} />
+                </button>
+              )}
+            </div>
+            <div className="rail-sessions-list">
+              {sessions.length === 0 ? (
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', padding: '4px 6px' }}>
+                  {t.sessions.empty}
+                </span>
+              ) : (
+                sessions.map((s) => (
+                  <div
+                    key={s.id}
+                    className={`session-row ${s.id === activeSessionId && activeTab === 'chat' ? 'active' : ''}`}
+                    onClick={() => {
+                      setActiveSessionId(s.id);
+                      setActiveTab('chat');
+                      setNavOpenMobile(false);
                     }}
                   >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              ))
-            )}
+                    <span className="session-row-title" dir="auto">
+                      {s.title || t.sessions.untitled}
+                    </span>
+                    <button
+                      className="icon-btn danger session-row-del"
+                      style={{ width: 24, height: 24 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteSession(s.id);
+                      }}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
+        ) : (
+          <div style={{ flex: 1 }} />
+        )}
+
+        <div className="rail-footer">
+          {!sidebarCollapsed && (
+            <button
+              className="btn btn-sm"
+              style={{ flex: 1 }}
+              onClick={toggleUiLanguage}
+            >
+              <Languages size={14} />
+              <span>{settings.uiLanguage === 'ar' ? 'English' : 'العربية'}</span>
+            </button>
+          )}
+          <button
+            className="icon-btn"
+            style={{ marginInline: sidebarCollapsed ? 'auto' : undefined }}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => setSidebarCollapsed((v) => !v)}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+          </button>
         </div>
       </aside>
 
-      {/* Column 2: Active Center Workspace */}
+      {/* Main Active Workspace */}
       <main className="main-workspace">
         <div className="mobile-topbar">
           <button className="icon-btn" onClick={() => setNavOpenMobile((v) => !v)}>
-            <Menu size={20} />
+            <Menu size={18} />
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <EclipseLogo size={24} />
-            <strong>{t.appName}</strong>
+            <EclipseLogo size={22} />
+            <span className="brand-wordmark">{t.appName}</span>
           </div>
-          <span className="version-badge">{APP_VERSION}</span>
+          <span className="version-pill">{APP_VERSION}</span>
         </div>
 
         {activeTab === 'chat' && (

@@ -1,5 +1,12 @@
 # Changelog
 
+## [v1.9] - 2026-12-08
+### Redesigned (Complete UI Overhaul — Precision Dark SaaS)
+- **Flat Matte Design System (`#09090B` / `#111114` / `1px solid #222228`):** Completely removed all legacy glowing neon borders, heavy drop-shadows, and gradient cards, replacing `src/styles/theme.css` and `src/styles/app.css` with a sharp, editorial dark SaaS design system paired with `Inter`, `Plus Jakarta Sans`, `IBM Plex Sans Arabic`, and `JetBrains Mono`.
+- **Collapsible Minimal Sidebar (`240px` / icon rail):** Rebuilt `App.tsx` with a collapsible navigation rail, monochrome geometric `EclipseLogo`, `v1.9` monospace badge, single-line `AI Horde • N workers` status bar, and minimal session list.
+- **Editorial Chat Reader & Accordion Context Drawer:** Rebuilt `ChatView.tsx` with a centered `780px` reading column (`line-height: 1.8`), hairline-separated messages, silver-gray italic narration & crisp `#FAFAFA` dialogue, docked minimal composer with `28px` monochrome quick-power pills, and a `280px` accordion Context Inspector Drawer.
+- **Rebuilt All Management Views:** Rebuilt `LibraryView.tsx`, `CharactersView.tsx`, `PersonasView.tsx`, `LorebooksView.tsx`, `SettingsView.tsx`, and `ContextInspectorModal.tsx` with segmented filter tabs, flat `1px`-bordered cards, and strict `8px` grid spacing while preserving 100% of IndexedDB data and AI Horde logic.
+
 ## [v1.8] - 2026-12-08
 ### Fixed
 - **Anonymous AI Horde Prompt Trimming & Strict Schema (`src/services/aiHorde.ts`):**

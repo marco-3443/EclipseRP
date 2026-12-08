@@ -1,19 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="eclipse-corona" x1="10" y1="54" x2="54" y2="10" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#7C5CFF" />
-      <stop offset="55%" stop-color="#4A8BFF" />
-      <stop offset="100%" stop-color="#00E5FF" />
-    </linearGradient>
-    <linearGradient id="eclipse-crescent" x1="18" y1="14" x2="50" y2="48" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#00E5FF" />
-      <stop offset="100%" stop-color="#7C5CFF" />
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="16" fill="#0B0D12" />
-  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="#1A1F2E" stroke-width="2" />
-  <circle cx="32" cy="32" r="21" stroke="url(#eclipse-corona)" stroke-width="2.5" stroke-opacity="0.45" />
-  <circle cx="32" cy="32" r="16.5" fill="url(#eclipse-crescent)" />
-  <circle cx="28.2" cy="34.6" r="14.2" fill="#0B0D12" />
-  <circle cx="43.5" cy="20.5" r="2.2" fill="#00E5FF" />
+  <rect width="64" height="64" rx="14" fill="#09090B" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" stroke="#222228" stroke-width="2" />
+  <circle cx="32" cy="32" r="20" stroke="#2E2E36" stroke-width="2" />
+  <circle cx="32" cy="32" r="15.5" fill="#FAFAFA" />
+  <circle cx="28" cy="34.5" r="13.5" fill="#09090B" />
+  <circle cx="43.5" cy="20.5" r="2.2" fill="#A78BFA" />
 </svg>

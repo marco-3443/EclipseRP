@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Brain,
   ChevronDown,
   ChevronLeft,
@@ -8,12 +9,12 @@ import {
   Edit3,
   Eye,
   GitBranch,
+  PanelRightClose,
   PanelRightOpen,
   Play,
   RefreshCw,
   RotateCcw,
   Send,
-  Sparkles,
   Square,
   Trash2,
   User,
@@ -80,13 +81,21 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [memoryPanelOpen, setMemoryPanelOpen] = useState(true);
+  const [drawerVisibleDesktop, setDrawerVisibleDesktop] = useState(true);
+
+  // Accordion states inside 280px Context Drawer
+  const [openPersonaAcc, setOpenPersonaAcc] = useState(true);
+  const [openLoreAcc, setOpenLoreAcc] = useState(true);
+  const [openMemoryAcc, setOpenMemoryAcc] = useState(false);
+  const [openPowersAcc, setOpenPowersAcc] = useState(false);
+
   const [personaMenuOpen, setPersonaMenuOpen] = useState(false);
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [summarizeError, setSummarizeError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const personaDropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -99,6 +108,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [personaMenuOpen]);
+
+  // Auto-expand textarea height cleanly
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+  }, [input]);
 
   const character = useMemo(
     () => characters.find((c) => c.id === session?.characterId) ?? null,
@@ -231,7 +248,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
       );
     } catch (err) {
       if ((err as Error).name === 'AbortError') {
-        // Remove empty placeholder if aborted before receiving text
         if (mode === 'new') {
           const cleaned = targetSession.messages.filter(
             (m) => !(m.id === assistantMsgId && !m.content.trim())
@@ -365,7 +381,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
     try {
       const recentTranscript = session.messages
         .slice(-24)
-        .map((m) => `${m.role === 'user' ? activePersona?.name || 'User' : character.name}: ${m.content}`)
+        .map((m) => `${m.role === 'user' ? displayUserName : displayCharName}: ${m.content}`)
         .join('\n\n');
       const summary = await summarizeChatWithHorde({
         apiKey: settings.hordeApiKey,
@@ -390,7 +406,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
     }
   };
 
-  // Multi-greeting detection on initial greeting before user's first reply
   const hasUserMessages = session ? session.messages.some((m) => m.role === 'user') : false;
   const firstAssistantMsg =
     session && session.messages.length === 1 && session.messages[0].role === 'assistant'
@@ -402,14 +417,15 @@ export const ChatView: React.FC<ChatViewProps> = ({
   if (!session || !character) {
     return (
       <div className="studio-page" style={{ display: 'grid', placeItems: 'center' }}>
-        <div className="editor-panel" style={{ maxWidth: 520, textAlign: 'center', alignItems: 'center' }}>
-          <Sparkles size={32} color="var(--accent-cyan)" />
-          <h3 style={{ margin: 0 }}>{t.chat.selectCharacter}</h3>
-          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>{t.chat.noCharacterWarning}</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
-            {characters.map((c) => (
+        <div className="flat-panel" style={{ maxWidth: 460, textAlign: 'center', alignItems: 'center' }}>
+          <h3 style={{ margin: 0, fontSize: '1.05rem' }}>{t.chat.selectCharacter}</h3>
+          <p className="studio-subtitle" style={{ margin: 0 }}>
+            {t.chat.noCharacterWarning}
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+            {characters.slice(0, 4).map((c) => (
               <button key={c.id} className="btn btn-primary" onClick={() => onStartChatWith(c)}>
-                {c.name}
+                {getCleanDisplayName(c.name, settings.uiLanguage)}
               </button>
             ))}
             <button className="btn" onClick={onNavigateCharacters}>
@@ -422,562 +438,538 @@ export const ChatView: React.FC<ChatViewProps> = ({
   }
 
   return (
-    <div className="chat-layout">
-      <div className="chat-container">
-        <div className="chat-topbar">
-          <div className="chat-char-info">
-            <div className="avatar-circle">
-              {character.avatar ? <img src={character.avatar} alt={character.name} /> : <User size={18} />}
+    <div className={`chat-layout ${!drawerVisibleDesktop ? 'drawer-hidden' : ''}`}>
+      <div className="chat-main">
+        {/* Minimal Hairline Topbar */}
+        <header className="chat-topbar">
+          <div className="chat-char-meta">
+            <div className="avatar-frame">
+              {character.avatar ? <img src={character.avatar} alt={displayCharName} /> : <User size={16} />}
             </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700, fontSize: '0.96rem' }}>{character.name}</div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                {lastModelUsed ||
-                  (settings.autoSelectModel
-                    ? 'AI Horde (Auto)'
-                    : settings.selectedModels[0] || 'AI Horde')}{' '}
-                • ~{assembledPrompt?.totalEstimatedTokens ?? 0} {t.chat.tokensUsed}
+              <div className="chat-char-name" dir="auto">
+                {displayCharName}
+              </div>
+              <div className="chat-char-sub">
+                {lastModelUsed || (settings.autoSelectModel ? 'AI Horde (Auto)' : settings.selectedModels[0] || 'AI Horde')}
+                {' · '}~{assembledPrompt?.totalEstimatedTokens ?? 0} {t.chat.tokensUsed}
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="chat-topbar-actions">
             {!hasUserMessages && firstAssistantMsg && headerGreetingCount > 1 && (
-              <div
-                className="swipe-controls"
-                style={{
-                  background: 'var(--bg-elevated)',
-                  border: '1px solid var(--border-strong)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '2px 6px',
-                }}
-              >
-                <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                  {t.chat.greetingLabel}
-                </span>
-                <button className="icon-btn" onClick={() => handleSwipe(firstAssistantMsg, -1)}>
-                  <ChevronLeft size={14} />
+              <div className="swipe-pill">
+                <span style={{ paddingInline: 4, fontFamily: 'inherit' }}>{t.chat.greetingLabel}</span>
+                <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => handleSwipe(firstAssistantMsg, -1)}>
+                  <ChevronLeft size={13} />
                 </button>
                 <span>
                   {headerGreetingIndex}/{headerGreetingCount}
                 </span>
-                <button className="icon-btn" onClick={() => handleSwipe(firstAssistantMsg, 1)}>
-                  <ChevronRight size={14} />
+                <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => handleSwipe(firstAssistantMsg, 1)}>
+                  <ChevronRight size={13} />
                 </button>
               </div>
             )}
             <button
-              className="btn"
+              className="btn btn-sm"
               disabled={isStreaming}
               title={t.chat.resetChat}
               onClick={() => onResetSession(session)}
             >
-              <RotateCcw size={15} />
-              {t.chat.resetChat}
+              <RotateCcw size={13} />
+              <span>{t.chat.resetChat}</span>
             </button>
-            <button className="btn" onClick={() => setInspectorOpen(true)}>
-              <Eye size={15} />
-              {t.chat.contextInspector}
+            <button className="btn btn-sm" onClick={() => setInspectorOpen(true)}>
+              <Eye size={13} />
+              <span>{t.chat.contextInspector}</span>
             </button>
             <button
-              className="btn mobile-only-btn"
-              onClick={onToggleDrawerMobile}
+              className="icon-btn"
               title={t.chat.drawerTitle}
+              onClick={() => {
+                if (window.innerWidth <= 1120) {
+                  onToggleDrawerMobile();
+                } else {
+                  setDrawerVisibleDesktop((v) => !v);
+                }
+              }}
             >
-              <PanelRightOpen size={15} />
+              {drawerVisibleDesktop ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
             </button>
           </div>
-        </div>
+        </header>
 
-        <div className="chat-messages">
-          {session.messages.map((msg, idx) => {
-            const isLastAssistant =
-              msg.role === 'assistant' && idx === session.messages.length - 1;
-            const swipeCount = msg.swipes?.length ?? 1;
-            const activeSwipe = (msg.activeSwipeIndex ?? 0) + 1;
+        {/* Centered Editorial Reader Column (780px) */}
+        <div className="chat-scroll">
+          <div className="chat-reader-column">
+            {session.messages.map((msg, idx) => {
+              const isLastAssistant =
+                msg.role === 'assistant' && idx === session.messages.length - 1;
+              const swipeCount = msg.swipes?.length ?? 1;
+              const activeSwipe = (msg.activeSwipeIndex ?? 0) + 1;
 
-            return (
-              <div key={msg.id} className={`msg-card ${msg.role}`}>
-                <div className="msg-header">
-                  <div className="msg-author">
-                    <span>{msg.role === 'user' ? activePersona?.name || t.chat.you : character.name}</span>
-                  </div>
+              return (
+                <article key={msg.id} className={`msg-block ${msg.role}`}>
+                  <div className="msg-header">
+                    <span className="msg-author" dir="auto">
+                      {msg.role === 'user' ? displayUserName : displayCharName}
+                    </span>
 
-                  <div className="msg-actions">
-                    {msg.role === 'assistant' && swipeCount > 1 && (
-                      <div className="swipe-controls">
-                        <button className="icon-btn" onClick={() => handleSwipe(msg, -1)}>
-                          <ChevronLeft size={14} />
-                        </button>
-                        <span>
-                          {activeSwipe}/{swipeCount}
-                        </span>
-                        <button className="icon-btn" onClick={() => handleSwipe(msg, 1)}>
-                          <ChevronRight size={14} />
-                        </button>
-                      </div>
-                    )}
+                    <div className="msg-toolbar">
+                      {msg.role === 'assistant' && swipeCount > 1 && (
+                        <div className="swipe-pill">
+                          <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => handleSwipe(msg, -1)}>
+                            <ChevronLeft size={12} />
+                          </button>
+                          <span>
+                            {activeSwipe}/{swipeCount}
+                          </span>
+                          <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => handleSwipe(msg, 1)}>
+                            <ChevronRight size={12} />
+                          </button>
+                        </div>
+                      )}
 
-                    {isLastAssistant && !isStreaming && (
-                      <>
-                        <button
-                          className="icon-btn"
-                          title={t.chat.regenerate}
-                          onClick={() => handleRegenerate(msg)}
-                        >
-                          <RefreshCw size={14} />
-                        </button>
-                        <button
-                          className="icon-btn"
-                          title={t.chat.continueBtn}
-                          onClick={() => handleContinue(msg)}
-                        >
-                          <Play size={14} />
-                        </button>
-                      </>
-                    )}
+                      {isLastAssistant && !isStreaming && (
+                        <>
+                          <button
+                            className="icon-btn"
+                            title={t.chat.regenerate}
+                            onClick={() => handleRegenerate(msg)}
+                          >
+                            <RefreshCw size={13} />
+                          </button>
+                          <button
+                            className="icon-btn"
+                            title={t.chat.continueBtn}
+                            onClick={() => handleContinue(msg)}
+                          >
+                            <Play size={13} />
+                          </button>
+                        </>
+                      )}
 
-                    <button
-                      className="icon-btn"
-                      title={t.chat.branch}
-                      onClick={() => onBranchSession(session, idx)}
-                    >
-                      <GitBranch size={14} />
-                    </button>
-
-                    <button
-                      className="icon-btn"
-                      title={t.chat.edit}
-                      onClick={() => {
-                        setEditingMsgId(msg.id);
-                        setEditingText(msg.content);
-                      }}
-                    >
-                      <Edit3 size={14} />
-                    </button>
-
-                    <button
-                      className="icon-btn danger"
-                      title={t.chat.delete}
-                      onClick={() => handleDeleteMessage(msg.id)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-
-                {editingMsgId === msg.id ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <textarea
-                      className="form-textarea"
-                      dir="auto"
-                      value={editingText}
-                      onChange={(e) => setEditingText(e.target.value)}
-                    />
-                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button className="btn" onClick={() => setEditingMsgId(null)}>
-                        {t.chat.cancel}
+                      <button
+                        className="icon-btn"
+                        title={t.chat.branch}
+                        onClick={() => onBranchSession(session, idx)}
+                      >
+                        <GitBranch size={13} />
                       </button>
-                      <button className="btn btn-primary" onClick={() => handleSaveEdit(msg.id)}>
-                        {t.chat.save}
+                      <button
+                        className="icon-btn"
+                        title={t.chat.edit}
+                        onClick={() => {
+                          setEditingMsgId(msg.id);
+                          setEditingText(msg.content);
+                        }}
+                      >
+                        <Edit3 size={13} />
+                      </button>
+                      <button
+                        className="icon-btn danger"
+                        title={t.chat.delete}
+                        onClick={() => handleDeleteMessage(msg.id)}
+                      >
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   </div>
-                ) : isStreaming && isLastAssistant && !msg.content ? (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '8px 12px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: 'var(--accent-violet-soft)',
-                      border: '1px solid rgba(124, 92, 255, 0.35)',
-                      color: 'var(--accent-cyan)',
-                      fontSize: '0.86rem',
-                      fontWeight: 600,
-                    }}
-                  >
-                    <RefreshCw size={15} className="spin" />
-                    <span>
-                      {queueProgress
-                        ? queueProgress.processing > 0
-                          ? t.horde.generatingNow
-                          : `${t.horde.queuedPrefix} — ${t.horde.positionLabel}: #${queueProgress.queuePosition} | ${t.horde.etaLabel}: ${queueProgress.waitTime} ${t.horde.secondsUnit}...`
-                        : t.horde.submittingJob}
-                    </span>
-                  </div>
-                ) : (
-                  <RichMessageRenderer
-                    content={
-                      msg.content
-                        ? resolveMacros(msg.content, displayCharName, displayUserName)
-                        : ''
-                    }
-                  />
-                )}
-              </div>
-            );
-          })}
-          <div ref={bottomRef} />
+
+                  {editingMsgId === msg.id ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <textarea
+                        className="form-textarea"
+                        dir="auto"
+                        value={editingText}
+                        onChange={(e) => setEditingText(e.target.value)}
+                      />
+                      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                        <button className="btn btn-sm" onClick={() => setEditingMsgId(null)}>
+                          {t.chat.cancel}
+                        </button>
+                        <button className="btn btn-sm btn-primary" onClick={() => handleSaveEdit(msg.id)}>
+                          {t.chat.save}
+                        </button>
+                      </div>
+                    </div>
+                  ) : isStreaming && isLastAssistant && !msg.content ? (
+                    <div className="queue-banner">
+                      <RefreshCw size={14} className="spin" />
+                      <span>
+                        {queueProgress
+                          ? queueProgress.processing > 0
+                            ? t.horde.generatingNow
+                            : `${t.horde.queuedPrefix} — ${t.horde.positionLabel}: #${queueProgress.queuePosition} | ${t.horde.etaLabel}: ${queueProgress.waitTime} ${t.horde.secondsUnit}...`
+                          : t.horde.submittingJob}
+                      </span>
+                    </div>
+                  ) : (
+                    <RichMessageRenderer
+                      content={
+                        msg.content
+                          ? resolveMacros(msg.content, displayCharName, displayUserName)
+                          : ''
+                      }
+                    />
+                  )}
+                </article>
+              );
+            })}
+            <div ref={bottomRef} />
+          </div>
         </div>
 
-        {streamError && (
-          <div
-            style={{
-              padding: '8px 18px',
-              background: 'rgba(239, 68, 68, 0.14)',
-              color: '#fca5a5',
-              fontSize: '0.84rem',
-              textAlign: 'center',
-            }}
-          >
-            {streamError}
-          </div>
-        )}
+        {streamError && <div className="error-banner">{streamError}</div>}
 
-        <div className="chat-composer-wrap">
-          {character.shortcuts.length > 0 && (
-            <div className="quick-powers-bar">
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Zap size={13} color="var(--accent-cyan)" />
-                {t.chat.quickPowers}:
-              </span>
-              {character.shortcuts.map((sc) => (
-                <button
-                  key={sc.id}
-                  className="power-pill"
-                  title={sc.content}
-                  onClick={() => setInput((prev) => (prev ? `${prev} ${sc.content}` : sc.content))}
-                  onDoubleClick={() => handleSendMessage(sc.content)}
-                >
-                  {sc.label || sc.content.slice(0, 18)}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="composer-box">
-            <textarea
-              className="composer-textarea"
-              dir="auto"
-              placeholder={t.chat.placeholder}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage();
-                }
-              }}
-            />
-            {isStreaming ? (
-              <button className="btn btn-danger" style={{ height: 54 }} onClick={stopStreaming}>
-                <Square size={16} />
-                {t.chat.stop}
-              </button>
-            ) : (
-              <button
-                className="btn btn-primary"
-                style={{ height: 54 }}
-                disabled={!input.trim()}
-                onClick={() => handleSendMessage()}
-              >
-                <Send size={16} />
-                {t.chat.send}
-              </button>
+        {/* Docked Minimal Composer + Inline 28px Quick Power Chips */}
+        <div className="composer-dock">
+          <div className="composer-inner">
+            {character.shortcuts.length > 0 && (
+              <div className="quick-chips-row">
+                {character.shortcuts.map((sc) => (
+                  <button
+                    key={sc.id}
+                    className="power-chip"
+                    title={sc.content}
+                    onClick={() => setInput((prev) => (prev ? `${prev} ${sc.content}` : sc.content))}
+                    onDoubleClick={() => handleSendMessage(sc.content)}
+                  >
+                    <Zap size={11} />
+                    <span>{sc.label || sc.content.slice(0, 18)}</span>
+                  </button>
+                ))}
+              </div>
             )}
+
+            <div className="composer-surface">
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                className="composer-input"
+                dir="auto"
+                placeholder={t.chat.placeholder}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+              />
+              {isStreaming ? (
+                <button className="btn btn-danger" onClick={stopStreaming}>
+                  <Square size={14} />
+                  <span>{t.chat.stop}</span>
+                </button>
+              ) : (
+                <button
+                  className="btn btn-primary"
+                  disabled={!input.trim()}
+                  onClick={() => handleSendMessage()}
+                >
+                  <Send size={14} />
+                  <span>{t.chat.send}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 3rd Column: Context & Quick-Action Drawer */}
-      <aside className={`context-drawer ${drawerOpenMobile ? 'mobile-open' : ''}`}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <strong style={{ fontSize: '0.95rem' }}>{t.chat.drawerTitle}</strong>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span className="tag-badge">
-              {session.responseLanguage === 'fusha' ? t.responseModes.fusha : session.responseLanguage}
-            </span>
-            <button
-              className="icon-btn mobile-only-btn"
-              onClick={onToggleDrawerMobile}
-              aria-label={t.common.close}
-            >
-              <X size={16} />
-            </button>
+      {/* Collapsible 280px Context Inspector Drawer with Accordions */}
+      {(drawerVisibleDesktop || drawerOpenMobile) && (
+        <aside className={`context-drawer ${drawerOpenMobile ? 'mobile-open' : ''}`}>
+          <div className="drawer-header">
+            <span className="drawer-title">{t.chat.drawerTitle}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="mono-badge">
+                {session.responseLanguage === 'fusha' ? 'الفصحى' : session.responseLanguage.toUpperCase()}
+              </span>
+              <button
+                className="icon-btn mobile-only-btn"
+                onClick={onToggleDrawerMobile}
+                aria-label={t.common.close}
+              >
+                <X size={15} />
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div className="drawer-card">
-          <label className="drawer-label">{t.chat.activePersona}</label>
-          <div className="persona-dropdown" ref={personaDropdownRef}>
-            <button
-              type="button"
-              className="persona-dropdown-trigger"
-              onClick={() => setPersonaMenuOpen((v) => !v)}
-            >
-              <div style={{ minWidth: 0, flex: 1, textAlign: 'start' }}>
-                <div className="persona-primary-name" dir="auto">
-                  {activePersona?.name || t.common.none}
-                </div>
-                {activePersona?.universe && (
-                  <div className="persona-universe-badge" dir="auto">
-                    {activePersona.universe}
-                  </div>
-                )}
-              </div>
-              {personaMenuOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          {/* Accordion 1: Persona & Narrative Language */}
+          <div className="accordion-section">
+            <button className="accordion-trigger" onClick={() => setOpenPersonaAcc((v) => !v)}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <User size={13} />
+                {t.chat.activePersona}
+              </span>
+              {openPersonaAcc ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
-
-            {personaMenuOpen && (
-              <div className="persona-dropdown-menu">
-                {personas.map((p) => {
-                  const isSelected = p.id === (session.personaId || activePersona?.id);
-                  return (
-                    <button
-                      type="button"
-                      key={p.id}
-                      className={`persona-dropdown-option ${isSelected ? 'selected' : ''}`}
-                      onClick={() => {
-                        onUpdateSession({ ...session, personaId: p.id, updatedAt: Date.now() });
-                        setPersonaMenuOpen(false);
-                      }}
-                    >
+            {openPersonaAcc && (
+              <div className="accordion-body">
+                <div className="persona-dropdown" ref={personaDropdownRef}>
+                  <button
+                    type="button"
+                    className="persona-dropdown-trigger"
+                    onClick={() => setPersonaMenuOpen((v) => !v)}
+                  >
+                    <div style={{ minWidth: 0, flex: 1, textAlign: 'start' }}>
                       <div className="persona-primary-name" dir="auto">
-                        {p.name}
+                        {activePersona?.name || t.common.none}
                       </div>
-                      {p.universe && (
+                      {activePersona?.universe && (
                         <div className="persona-universe-badge" dir="auto">
-                          {p.universe}
+                          {activePersona.universe}
                         </div>
                       )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
+                    </div>
+                    {personaMenuOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
 
-        <div className="drawer-card">
-          <label className="drawer-label">{t.chat.responseLang}</label>
-          <select
-            className="form-select"
-            value={session.responseLanguage}
-            onChange={(e) =>
-              onUpdateSession({
-                ...session,
-                responseLanguage: e.target.value as ResponseLanguageMode,
-                updatedAt: Date.now(),
-              })
-            }
-          >
-            <option value="fusha">{t.responseModes.fusha}</option>
-            <option value="english">{t.responseModes.english}</option>
-            <option value="match">{t.responseModes.match}</option>
-          </select>
-        </div>
-
-        <div className="drawer-card">
-          <label className="drawer-label">{t.chat.activeLorebooks}</label>
-          {lorebooks.length === 0 ? (
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{t.common.none}</span>
-          ) : (
-            lorebooks.map((lb) => {
-              const checked = session.activeLorebookIds.includes(lb.id);
-              return (
-                <label key={lb.id} className="checkbox-row" style={{ fontSize: '0.84rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => {
-                      const nextIds = checked
-                        ? session.activeLorebookIds.filter((id) => id !== lb.id)
-                        : [...session.activeLorebookIds, lb.id];
-                      onUpdateSession({
-                        ...session,
-                        activeLorebookIds: nextIds,
-                        updatedAt: Date.now(),
-                      });
-                    }}
-                  />
-                  <span>{lb.name}</span>
-                </label>
-              );
-            })
-          )}
-        </div>
-
-        <div className="drawer-card">
-          <label className="drawer-label">
-            <span>{t.chat.triggeredEntries}</span>
-            <span>{assembledPrompt?.triggeredEntries.length ?? 0}</span>
-          </label>
-          {!assembledPrompt || assembledPrompt.triggeredEntries.length === 0 ? (
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              {t.chat.noTriggeredEntries}
-            </span>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {assembledPrompt.triggeredEntries.map((item) => (
-                <div
-                  key={item.entry.id}
-                  style={{
-                    padding: '6px 8px',
-                    borderRadius: 6,
-                    background: 'var(--bg-obsidian)',
-                    border: '1px solid var(--border-subtle)',
-                    fontSize: '0.78rem',
-                  }}
-                >
-                  <div style={{ fontWeight: 700, color: 'var(--accent-cyan)' }}>{item.entry.name}</div>
-                  <div style={{ color: 'var(--text-muted)' }}>
-                    {item.matchedKeys.join(', ')} (~{item.estimatedTokens}t)
-                  </div>
+                  {personaMenuOpen && (
+                    <div className="persona-dropdown-menu">
+                      {personas.map((p) => {
+                        const isSelected = p.id === (session.personaId || activePersona?.id);
+                        return (
+                          <button
+                            type="button"
+                            key={p.id}
+                            className={`persona-dropdown-option ${isSelected ? 'selected' : ''}`}
+                            onClick={() => {
+                              onUpdateSession({ ...session, personaId: p.id, updatedAt: Date.now() });
+                              setPersonaMenuOpen(false);
+                            }}
+                          >
+                            <div className="persona-primary-name" dir="auto">
+                              {p.name}
+                            </div>
+                            {p.universe && (
+                              <div className="persona-universe-badge" dir="auto">
+                                {p.universe}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
 
-        {/* Collapsible Session Memory & Author's Note Panel */}
-        <div className="drawer-card">
-          <button
-            className="drawer-collapse-btn"
-            onClick={() => setMemoryPanelOpen((v) => !v)}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Brain size={14} color="var(--accent-violet)" />
-              <span>{t.chat.sessionMemoryTitle}</span>
-            </span>
-            {memoryPanelOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-          </button>
-
-          {memoryPanelOpen && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
-              <div className="form-group">
-                <label className="form-label" style={{ fontSize: '0.76rem' }}>
-                  {t.chat.sessionSummaryLabel}
-                </label>
-                <textarea
-                  className="form-textarea"
-                  style={{ minHeight: 82, fontSize: '0.8rem', padding: '7px 9px' }}
-                  dir="auto"
-                  placeholder={t.chat.sessionSummaryPlaceholder}
-                  value={session.sessionMemory ?? ''}
-                  onChange={(e) =>
-                    onUpdateSession({
-                      ...session,
-                      sessionMemory: e.target.value,
-                      updatedAt: Date.now(),
-                    })
-                  }
-                />
-                <button
-                  className="btn btn-cyan"
-                  style={{ padding: '6px 10px', fontSize: '0.76rem' }}
-                  disabled={isSummarizing || isStreaming || session.messages.length === 0}
-                  onClick={handleAutoSummarize}
-                >
-                  <Wand2 size={13} />
-                  {isSummarizing ? t.chat.summarizing : t.chat.autoSummarizeBtn}
-                </button>
-                {summarizeError && (
-                  <span style={{ fontSize: '0.74rem', color: '#fca5a5' }}>{summarizeError}</span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" style={{ fontSize: '0.76rem' }}>
-                  {t.chat.authorsNoteLabel}
-                </label>
-                <textarea
-                  className="form-textarea"
-                  style={{ minHeight: 62, fontSize: '0.8rem', padding: '7px 9px' }}
-                  dir="auto"
-                  placeholder={t.chat.authorsNotePlaceholder}
-                  value={session.authorsNote ?? ''}
-                  onChange={(e) =>
-                    onUpdateSession({
-                      ...session,
-                      authorsNote: e.target.value,
-                      updatedAt: Date.now(),
-                    })
-                  }
-                />
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                    {t.chat.authorsNoteDepth}
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={6}
-                    dir="ltr"
-                    className="form-input"
-                    style={{ width: 64, padding: '4px 8px', fontSize: '0.8rem' }}
-                    value={session.authorsNoteDepth ?? 2}
+                <div className="form-group">
+                  <label className="form-label">{t.chat.responseLang}</label>
+                  <select
+                    className="form-select"
+                    value={session.responseLanguage}
                     onChange={(e) =>
                       onUpdateSession({
                         ...session,
-                        authorsNoteDepth: Math.max(1, Math.min(6, parseInt(e.target.value || '2', 10))),
+                        responseLanguage: e.target.value as ResponseLanguageMode,
+                        updatedAt: Date.now(),
+                      })
+                    }
+                  >
+                    <option value="fusha">{t.responseModes.fusha}</option>
+                    <option value="english">{t.responseModes.english}</option>
+                    <option value="match">{t.responseModes.match}</option>
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Accordion 2: Active Lorebooks & Triggered Entries */}
+          <div className="accordion-section">
+            <button className="accordion-trigger" onClick={() => setOpenLoreAcc((v) => !v)}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <BookOpen size={13} />
+                {t.chat.activeLorebooks}
+              </span>
+              <span className="mono-badge">{assembledPrompt?.triggeredEntries.length ?? 0}</span>
+            </button>
+            {openLoreAcc && (
+              <div className="accordion-body">
+                {lorebooks.length === 0 ? (
+                  <span className="form-hint">{t.common.none}</span>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {lorebooks.map((lb) => {
+                      const checked = session.activeLorebookIds.includes(lb.id);
+                      return (
+                        <label key={lb.id} className="checkbox-row" style={{ fontSize: '0.8rem' }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              const nextIds = checked
+                                ? session.activeLorebookIds.filter((id) => id !== lb.id)
+                                : [...session.activeLorebookIds, lb.id];
+                              onUpdateSession({
+                                ...session,
+                                activeLorebookIds: nextIds,
+                                updatedAt: Date.now(),
+                              });
+                            }}
+                          />
+                          <span dir="auto" style={{ color: 'var(--text-secondary)' }}>
+                            {lb.name}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div style={{ borderTop: '1px solid var(--border-hairline)', paddingTop: 10 }}>
+                  <div className="form-label" style={{ marginBottom: 6 }}>
+                    {t.chat.triggeredEntries}
+                  </div>
+                  {!assembledPrompt || assembledPrompt.triggeredEntries.length === 0 ? (
+                    <span className="form-hint">{t.chat.noTriggeredEntries}</span>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {assembledPrompt.triggeredEntries.map((item) => (
+                        <div key={item.entry.id} className="triggered-item">
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }} dir="auto">
+                            {item.entry.name}
+                          </div>
+                          <div style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', marginTop: 2 }}>
+                            {item.matchedKeys.join(', ')} (~{item.estimatedTokens}t)
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Accordion 3: Session Memory & Author's Note */}
+          <div className="accordion-section">
+            <button className="accordion-trigger" onClick={() => setOpenMemoryAcc((v) => !v)}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Brain size={13} />
+                {t.chat.sessionMemoryTitle}
+              </span>
+              {openMemoryAcc ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
+            {openMemoryAcc && (
+              <div className="accordion-body">
+                <div className="form-group">
+                  <label className="form-label">{t.chat.sessionSummaryLabel}</label>
+                  <textarea
+                    className="form-textarea"
+                    style={{ minHeight: 80, fontSize: '0.8rem' }}
+                    dir="auto"
+                    placeholder={t.chat.sessionSummaryPlaceholder}
+                    value={session.sessionMemory ?? ''}
+                    onChange={(e) =>
+                      onUpdateSession({
+                        ...session,
+                        sessionMemory: e.target.value,
                         updatedAt: Date.now(),
                       })
                     }
                   />
+                  <button
+                    className="btn btn-sm"
+                    disabled={isSummarizing || isStreaming || session.messages.length === 0}
+                    onClick={handleAutoSummarize}
+                  >
+                    <Wand2 size={12} />
+                    <span>{isSummarizing ? t.chat.summarizing : t.chat.autoSummarizeBtn}</span>
+                  </button>
+                  {summarizeError && (
+                    <span style={{ fontSize: '0.74rem', color: '#f87171' }}>{summarizeError}</span>
+                  )}
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">{t.chat.authorsNoteLabel}</label>
+                  <textarea
+                    className="form-textarea"
+                    style={{ minHeight: 64, fontSize: '0.8rem' }}
+                    dir="auto"
+                    placeholder={t.chat.authorsNotePlaceholder}
+                    value={session.authorsNote ?? ''}
+                    onChange={(e) =>
+                      onUpdateSession({
+                        ...session,
+                        authorsNote: e.target.value,
+                        updatedAt: Date.now(),
+                      })
+                    }
+                  />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span className="form-hint">{t.chat.authorsNoteDepth}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={6}
+                      dir="ltr"
+                      className="form-input"
+                      style={{ width: 60, height: 30, fontSize: '0.78rem', padding: '0 8px' }}
+                      value={session.authorsNoteDepth ?? 2}
+                      onChange={(e) =>
+                        onUpdateSession({
+                          ...session,
+                          authorsNoteDepth: Math.max(1, Math.min(6, parseInt(e.target.value || '2', 10))),
+                          updatedAt: Date.now(),
+                        })
+                      }
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        <div className="drawer-card">
-          <label className="drawer-label">
-            <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <Zap size={13} color="var(--accent-cyan)" />
-              {t.chat.quickPowers}
-            </span>
-            <span>{character.shortcuts.length}</span>
-          </label>
-          {character.shortcuts.length === 0 ? (
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{t.common.none}</span>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {character.shortcuts.map((sc) => (
-                <div
-                  key={sc.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <button
-                    className="power-pill"
-                    style={{ flex: 1, justifyContent: 'flex-start', overflow: 'hidden' }}
-                    title={sc.content}
-                    onClick={() => setInput((prev) => (prev ? `${prev} ${sc.content}` : sc.content))}
-                  >
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {sc.label || sc.content.slice(0, 18)}
-                    </span>
-                  </button>
-                  <button
-                    className="icon-btn"
-                    title={t.chat.sendPower}
-                    disabled={isStreaming}
-                    onClick={() => handleSendMessage(sc.content)}
-                  >
-                    <Send size={13} />
-                  </button>
+          {/* Accordion 4: Quick Powers */}
+          {character.shortcuts.length > 0 && (
+            <div className="accordion-section">
+              <button className="accordion-trigger" onClick={() => setOpenPowersAcc((v) => !v)}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Zap size={13} />
+                  {t.chat.quickPowers}
+                </span>
+                <span className="mono-badge">{character.shortcuts.length}</span>
+              </button>
+              {openPowersAcc && (
+                <div className="accordion-body">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {character.shortcuts.map((sc) => (
+                      <div key={sc.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <button
+                          className="power-chip"
+                          style={{ flex: 1, justifyContent: 'flex-start', overflow: 'hidden' }}
+                          title={sc.content}
+                          onClick={() => setInput((prev) => (prev ? `${prev} ${sc.content}` : sc.content))}
+                        >
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {sc.label || sc.content.slice(0, 18)}
+                          </span>
+                        </button>
+                        <button
+                          className="icon-btn"
+                          style={{ width: 28, height: 28 }}
+                          title={t.chat.sendPower}
+                          disabled={isStreaming}
+                          onClick={() => handleSendMessage(sc.content)}
+                        >
+                          <Send size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              ))}
+              )}
             </div>
           )}
-        </div>
-      </aside>
+        </aside>
+      )}
 
       <ContextInspectorModal
         isOpen={inspectorOpen}
