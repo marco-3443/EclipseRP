@@ -1,5 +1,10 @@
 # Changelog
 
+## [v1.4] - 2026-12-08
+### Fixed & Improved
+- **Universal `{{user}}` & `{{char}}` Macro Substitution:** Added a shared `resolveMacros` / `getCleanDisplayName` engine (`src/services/macros.ts`) applied across all rendered chat bubbles, initial & alternate greetings, Library previews, and Ollama prompt assembly—extracting clean Arabic or English display names from bilingual personas (e.g., `ماركو` / `Marco`) so raw `{{user}}` braces never appear in the UI or prompts.
+- **Upgraded Atmospheric Initial Messages (الفصحى):** Rewrote the default `firstGreeting` for all three preset worlds (`Jujutsu Kaisen: Hidden Anomaly`, `Naruto: Shinobi Chronicles`, and `Miraculous: Tales of Paris & The Eclipse`) in vivid, eloquent Modern Standard Arabic while preserving strict secret-power concealment, with non-destructive refresh for unmodified presets in IndexedDB.
+
 ## [v1.3] - 2026-12-08
 ### Added & Enhanced
 - **Persona Universe / Story Tags (`universe`):** Extended `UserPersona` with an optional `universe` field (`العالم / القصة التابعة` / `Universe / Story`) editable in the Persona Manager.

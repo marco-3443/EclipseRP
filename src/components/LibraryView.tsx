@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { TranslationStrings } from '../i18n/translations';
 import { parseCharacterCardFile } from '../services/importers';
+import { getCleanDisplayName, resolveMacros } from '../services/macros';
 import { CharacterCard, Lorebook, UserPersona } from '../types/models';
 
 interface LibraryViewProps {
@@ -169,7 +170,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 }}
                 dir="auto"
               >
-                {char.scenario || char.personality}
+                {resolveMacros(
+                  char.scenario || char.personality,
+                  getCleanDisplayName(char.name, 'fusha', 'Character'),
+                  getCleanDisplayName(linkedPersona?.name, 'fusha', 'User')
+                )}
               </p>
 
               <div className="library-meta-row">

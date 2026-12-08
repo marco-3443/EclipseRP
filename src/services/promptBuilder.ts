@@ -7,6 +7,7 @@ import {
   UserPersona,
 } from '../types/models';
 import { estimateTokens, scanLorebooks } from './lorebookScanner';
+import { getCleanDisplayName, resolveMacros } from './macros';
 
 const ANTI_GODMODDING_BLOCK = `[CRITICAL ROLEPLAY RULES — ANTI-GODMODDING & SLOW-BURN]
 - NEVER speak, think, feel, decide, or act on behalf of {{user}}.
@@ -31,12 +32,6 @@ function getLanguageDirective(mode: ResponseLanguageMode): string {
 - Dynamically mirror whichever language the user writes in (if the user writes in Arabic, reply in eloquent Modern Standard Arabic; if English, reply in English).`;
 }
 
-function replaceMacros(text: string, charName: string, userName: string): string {
-  return text
-    .replace(/\{\{char\}\}/gi, charName || 'Character')
-    .replace(/\{\{user\}\}/gi, userName || 'User');
-}
-
 export interface BuildPromptOptions {
   character: CharacterCard;
   persona?: UserPersona;
@@ -53,8 +48,8 @@ export interface BuildPromptOptions {
 }
 
 export function buildAssembledPrompt(opts: BuildPromptOptions): AssembledPrompt {
-  const charName = opts.character.name || 'Character';
-  const userName = opts.persona?.name || 'User';
+  const charName = getCleanDisplayName(opts.character.name, opts.responseLanguage, 'Character');
+  const userName = getCleanDisplayName(opts.persona?.name, opts.responseLanguage, 'User');
 
   const triggeredEntries = scanLorebooks(
     opts.lorebooks,
@@ -68,12 +63,12 @@ export function buildAssembledPrompt(opts: BuildPromptOptions): AssembledPrompt 
   systemParts.push(getLanguageDirective(opts.responseLanguage));
 
   if (opts.character.antiGodmodding) {
-    systemParts.push(replaceMacros(ANTI_GODMODDING_BLOCK, charName, userName));
+    systemParts.push(resolveMacros(ANTI_GODMODDING_BLOCK, charName, userName));
   }
 
   if (opts.character.systemRules.trim()) {
     systemParts.push(
-      `[NARRATOR & SYSTEM RULES]\n${replaceMacros(opts.character.systemRules, charName, userName)}`
+      `[NARRATOR & SYSTEM RULES]\n${resolveMacros(opts.character.systemRules, charName, userName)}`
     );
   }
 
@@ -81,28 +76,28 @@ export function buildAssembledPrompt(opts: BuildPromptOptions): AssembledPrompt 
   if (opts.character.title.trim()) charDetails.push(`Title/Role: ${opts.character.title}`);
   if (opts.character.personality.trim()) {
     charDetails.push(
-      `Personality & Lore:\n${replaceMacros(opts.character.personality, charName, userName)}`
+      `Personality & Lore:\n${resolveMacros(opts.character.personality, charName, userName)}`
     );
   }
   if (opts.character.scenario.trim()) {
     charDetails.push(
-      `Current Scenario:\n${replaceMacros(opts.character.scenario, charName, userName)}`
+      `Current Scenario:\n${resolveMacros(opts.character.scenario, charName, userName)}`
     );
   }
   systemParts.push(`[CHARACTER / WORLD PROFILE]\n${charDetails.join('\n\n')}`);
 
   if (opts.persona) {
     const personaParts: string[] = [
-      `Name: ${opts.persona.name}${opts.persona.pronouns ? ` (${opts.persona.pronouns})` : ''}`,
+      `Name: ${userName}${opts.persona.pronouns ? ` (${opts.persona.pronouns})` : ''}`,
     ];
     if (opts.persona.publicDescription.trim()) {
       personaParts.push(
-        `Public Appearance & Known Info:\n${replaceMacros(opts.persona.publicDescription, charName, userName)}`
+        `Public Appearance & Known Info:\n${resolveMacros(opts.persona.publicDescription, charName, userName)}`
       );
     }
     if (opts.persona.hiddenState.trim()) {
       personaParts.push(
-        `[HIDDEN / LATENT STATE — DO NOT REVEAL PREMATURELY]:\n${replaceMacros(opts.persona.hiddenState, charName, userName)}\n(Characters in the world do NOT know this hidden state unless explicitly revealed in-story by {{user}}.)`
+        `[HIDDEN / LATENT STATE — DO NOT REVEAL PREMATURELY]:\n${resolveMacros(opts.persona.hiddenState, charName, userName)}\n(Characters in the world do NOT know this hidden state unless explicitly revealed in-story by ${userName}.)`
       );
     }
     systemParts.push(`[USER PERSONA (${userName})]\n${personaParts.join('\n')}`);
@@ -110,13 +105,13 @@ export function buildAssembledPrompt(opts: BuildPromptOptions): AssembledPrompt 
 
   if (opts.character.exampleDialogs.trim()) {
     systemParts.push(
-      `[EXAMPLE DIALOGUES]\n${replaceMacros(opts.character.exampleDialogs, charName, userName)}`
+      `[EXAMPLE DIALOGUES]\n${resolveMacros(opts.character.exampleDialogs, charName, userName)}`
     );
   }
 
   if (opts.sessionMemory && opts.sessionMemory.trim()) {
     systemParts.push(
-      `[SESSION MEMORY / LONG-TERM PLOT SUMMARY]\n${replaceMacros(opts.sessionMemory.trim(), charName, userName)}`
+      `[SESSION MEMORY / LONG-TERM PLOT SUMMARY]\n${resolveMacros(opts.sessionMemory.trim(), charName, userName)}`
     );
   }
 
@@ -127,7 +122,7 @@ export function buildAssembledPrompt(opts: BuildPromptOptions): AssembledPrompt 
   if (triggeredEntries.length > 0) {
     const loreLines = triggeredEntries.map(
       (t) =>
-        `[${t.entry.tag} | ${t.entry.name}]\n${replaceMacros(t.entry.content, charName, userName)}`
+        `[${t.entry.tag} | ${t.entry.name}]\n${resolveMacros(t.entry.content, charName, userName)}`
     );
     lorebookBlock = `[ACTIVE WORLD LOREBOOK CONTEXT]\n${loreLines.join('\n\n')}`;
   }
@@ -144,7 +139,7 @@ export function buildAssembledPrompt(opts: BuildPromptOptions): AssembledPrompt 
   let historyTokens = 0;
   const historyMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
   for (const msg of opts.messages) {
-    const text = replaceMacros(msg.content, charName, userName);
+    const text = resolveMacros(msg.content, charName, userName);
     historyTokens += estimateTokens(text);
     historyMessages.push({
       role: msg.role,
@@ -154,7 +149,7 @@ export function buildAssembledPrompt(opts: BuildPromptOptions): AssembledPrompt 
 
   // Inject Author's Note at configured depth (2-3 messages before the latest message)
   if (opts.authorsNote && opts.authorsNote.trim()) {
-    const noteContent = `[AUTHOR'S NOTE / NARRATIVE STEERING]\n${replaceMacros(
+    const noteContent = `[AUTHOR'S NOTE / NARRATIVE STEERING]\n${resolveMacros(
       opts.authorsNote.trim(),
       charName,
       userName

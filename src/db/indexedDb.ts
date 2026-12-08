@@ -168,6 +168,28 @@ export const dbService = {
       await Promise.all(backfillTasks);
     }
 
+    // Non-destructive v1.4 migration: refresh unmodified preset greetings to the upgraded v1.4 prose
+    const PRESET_V1_TIMESTAMP = 1765152000000;
+    const presetCharMap = new Map(PRESET_CHARACTERS.map((c) => [c.id, c]));
+    const greetingSyncTasks: Promise<void>[] = [];
+    characters = characters.map((c) => {
+      const latestPreset = presetCharMap.get(c.id);
+      if (
+        latestPreset &&
+        c.isPreset &&
+        c.updatedAt === PRESET_V1_TIMESTAMP &&
+        c.firstGreeting !== latestPreset.firstGreeting
+      ) {
+        const updated = { ...c, firstGreeting: latestPreset.firstGreeting };
+        greetingSyncTasks.push(putInStore('characters', updated));
+        return updated;
+      }
+      return c;
+    });
+    if (greetingSyncTasks.length > 0) {
+      await Promise.all(greetingSyncTasks);
+    }
+
     sessions.sort((a, b) => b.updatedAt - a.updatedAt);
     characters.sort((a, b) => b.updatedAt - a.updatedAt);
     personas.sort((a, b) => b.updatedAt - a.updatedAt);

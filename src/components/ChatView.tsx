@@ -22,6 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { TranslationStrings } from '../i18n/translations';
+import { getCleanDisplayName, resolveMacros } from '../services/macros';
 import { streamOllamaChat, summarizeChatWithOllama } from '../services/ollama';
 import { buildAssembledPrompt } from '../services/promptBuilder';
 import {
@@ -103,6 +104,26 @@ export const ChatView: React.FC<ChatViewProps> = ({
       personas.find((p) => p.id === (session?.personaId || settings.activePersonaId)) ??
       personas[0],
     [personas, session?.personaId, settings.activePersonaId]
+  );
+
+  const displayCharName = useMemo(
+    () =>
+      getCleanDisplayName(
+        character?.name,
+        session?.responseLanguage ?? settings.uiLanguage,
+        'Character'
+      ),
+    [character?.name, session?.responseLanguage, settings.uiLanguage]
+  );
+
+  const displayUserName = useMemo(
+    () =>
+      getCleanDisplayName(
+        activePersona?.name,
+        session?.responseLanguage ?? settings.uiLanguage,
+        t.chat.you
+      ),
+    [activePersona?.name, session?.responseLanguage, settings.uiLanguage, t.chat.you]
   );
 
   const assembledPrompt = useMemo(() => {
@@ -554,7 +575,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 ) : (
                   <RichMessageRenderer
                     content={
-                      msg.content || (isStreaming && isLastAssistant ? '...' : '')
+                      msg.content
+                        ? resolveMacros(msg.content, displayCharName, displayUserName)
+                        : isStreaming && isLastAssistant
+                          ? '...'
+                          : ''
                     }
                   />
                 )}
