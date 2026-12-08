@@ -1,5 +1,12 @@
 # Changelog
 
+## [v1.7] - 2026-12-08
+### Fixed
+- **AI Horde `Failed to fetch` Root-Cause Fix (`src/services/aiHorde.ts`):**
+  - Added strict `Accept: application/json` + `Content-Type: application/json` + `Client-Agent: EclipseRP:1.7:...` headers and removed image-only fields (`nsfw`/`censor_nsfw`) from `POST /api/v2/generate/text/async`.
+  - Clamped `max_context_length` (`1024`–`4096`) and `max_length` (`64`–`450`) within safe AI Horde text worker bounds, and guaranteed `models` is never sent as an empty array (either omitted cleanly or capped to top 3–5 verified online workers).
+  - Added automatic 1-time `1500ms` retry on transient network/CORS preflight hiccups plus structured HTTP (`400`, `401`, `429`, `503`) and AI Horde `message`/`rc` error diagnostics with a helpful ad-blocker/Brave Shield hint.
+
 ## [v1.6] - 2026-12-08
 ### Changed & Added
 - **Migrated AI Backend from Ollama to AI Horde (`v2` Cloud REST API):** Completely removed all local Ollama (`localhost:11434`) endpoints, CORS warning modals, and `OLLAMA_ORIGINS` instructions, replacing them with a full asynchronous AI Horde (`https://aihorde.net/api/v2`) client requiring zero local GPU or setup.

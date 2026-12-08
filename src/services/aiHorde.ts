@@ -31,9 +31,15 @@ const RP_PRIORITY_KEYWORDS = [
   'fimbulvetr',
 ];
 
+const MAX_SAFE_CONTEXT_LENGTH = 4096;
+const MIN_SAFE_CONTEXT_LENGTH = 1024;
+const MAX_SAFE_RESPONSE_LENGTH = 450;
+const MIN_SAFE_RESPONSE_LENGTH = 64;
+
 function getHordeHeaders(apiKey?: string): Record<string, string> {
   return {
     'Content-Type': 'application/json',
+    Accept: 'application/json',
     apikey: apiKey?.trim() || AI_HORDE_ANON_KEY,
     'Client-Agent': AI_HORDE_CLIENT_AGENT,
   };
@@ -57,6 +63,83 @@ function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
 
     signal?.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+function isNetworkFetchError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  if (err.name === 'AbortError') return false;
+  const msg = err.message.toLowerCase();
+  return (
+    err instanceof TypeError ||
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('load failed')
+  );
+}
+
+async function parseHordeHttpError(res: Response, actionLabel: string): Promise<Error> {
+  const rawText = await res.text().catch(() => '');
+  let apiMessage = '';
+  let rcCode = '';
+
+  if (rawText) {
+    try {
+      const parsed = JSON.parse(rawText) as {
+        message?: string;
+        rc?: string;
+        errors?: Record<string, string>;
+      };
+      apiMessage = parsed.message || '';
+      rcCode = parsed.rc || '';
+      if (!apiMessage && parsed.errors && typeof parsed.errors === 'object') {
+        apiMessage = Object.entries(parsed.errors)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join('; ');
+      }
+    } catch {
+      apiMessage = rawText.slice(0, 220);
+    }
+  }
+
+  let statusHint = '';
+  if (res.status === 400) {
+    statusHint = 'Invalid request parameters or context length exceeded worker limits.';
+  } else if (res.status === 401) {
+    statusHint = 'Invalid AI Horde API Key. Reset to anonymous key (0000000000) or verify your key.';
+  } else if (res.status === 429) {
+    statusHint = 'Rate limit reached on AI Horde. Wait a few seconds and retry.';
+  } else if (res.status === 503) {
+    statusHint = 'AI Horde is temporarily overloaded or in maintenance mode (503).';
+  }
+
+  const rcPart = rcCode ? ` [${rcCode}]` : '';
+  const detail = apiMessage || statusHint || res.statusText;
+  return new Error(`AI Horde ${actionLabel} HTTP ${res.status}${rcPart}: ${detail}`);
+}
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  signal?: AbortSignal
+): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    if (isNetworkFetchError(err)) {
+      await abortableDelay(1500, signal);
+      try {
+        return await fetch(url, init);
+      } catch (retryErr) {
+        if (isNetworkFetchError(retryErr)) {
+          throw new Error(
+            'Network/CORS request to aihorde.net was blocked or interrupted after retry. If you use an ad-blocker or Brave Shield, please allow aihorde.net and try again.'
+          );
+        }
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 }
 
 /**
@@ -130,7 +213,7 @@ export async function checkHordeStatus(apiKey?: string): Promise<HordeStatusResu
 }
 
 /**
- * Selects the best currently online uncensored roleplay / multilingual models on AI Horde.
+ * Selects the top 3-5 currently online uncensored roleplay / multilingual models on AI Horde.
  */
 export function selectBestRoleplayModels(onlineModels: HordeModelInfo[]): string[] {
   if (onlineModels.length === 0) return [];
@@ -141,10 +224,10 @@ export function selectBestRoleplayModels(onlineModels: HordeModelInfo[]): string
   });
 
   if (prioritized.length > 0) {
-    return prioritized.slice(0, 6).map((m) => m.name);
+    return prioritized.slice(0, 5).map((m) => m.name);
   }
 
-  return onlineModels.slice(0, 6).map((m) => m.name);
+  return onlineModels.slice(0, 5).map((m) => m.name);
 }
 
 /**
@@ -169,7 +252,6 @@ export function formatMessagesToHordePrompt(
       usedTokens += t;
       keptReversed.push(msg);
     } else if (msg.role === 'system') {
-      // Preserve Author's Note if injected mid-history
       keptReversed.push(msg);
     }
   }
@@ -229,10 +311,21 @@ export async function generateHordeText(
   params: GenerateHordeParams
 ): Promise<GenerateHordeResult> {
   const headers = getHordeHeaders(params.apiKey);
+
+  // Clamp context & response lengths within safe AI Horde worker limits
+  const safeContextLength = Math.max(
+    MIN_SAFE_CONTEXT_LENGTH,
+    Math.min(MAX_SAFE_CONTEXT_LENGTH, Math.round(params.sampling.maxContextLength || 4096))
+  );
+  const safeMaxLength = Math.max(
+    MIN_SAFE_RESPONSE_LENGTH,
+    Math.min(MAX_SAFE_RESPONSE_LENGTH, Math.round(params.sampling.maxLength || 400))
+  );
+
   const prompt = formatMessagesToHordePrompt(
     params.messages,
-    params.sampling.maxContextLength,
-    params.sampling.maxLength
+    safeContextLength,
+    safeMaxLength
   );
 
   let targetModels: string[] = [];
@@ -241,44 +334,46 @@ export async function generateHordeText(
   } else {
     const onlineSet = new Set(params.onlineModels.map((m) => m.name));
     const stillOnline = params.selectedModels.filter((m) =>
-      onlineSet.size > 0 ? onlineSet.has(m) : true
+      onlineSet.size > 0 ? onlineSet.has(m) : Boolean(m.trim())
     );
     targetModels =
-      stillOnline.length > 0 ? stillOnline : selectBestRoleplayModels(params.onlineModels);
+      stillOnline.length > 0 ? stillOnline.slice(0, 5) : selectBestRoleplayModels(params.onlineModels);
   }
 
   const payload: Record<string, unknown> = {
     prompt,
     params: {
-      temperature: params.sampling.temperature,
-      top_p: params.sampling.topP,
-      top_k: params.sampling.topK,
-      rep_pen: params.sampling.repPen,
-      max_context_length: params.sampling.maxContextLength,
-      max_length: params.sampling.maxLength,
+      temperature: Math.max(0.05, Math.min(2, Number(params.sampling.temperature) || 0.85)),
+      top_p: Math.max(0.05, Math.min(1, Number(params.sampling.topP) || 0.9)),
+      top_k: Math.max(0, Math.min(100, Math.round(Number(params.sampling.topK) || 40))),
+      rep_pen: Math.max(1.0, Math.min(2.0, Number(params.sampling.repPen) || 1.12)),
+      max_context_length: safeContextLength,
+      max_length: safeMaxLength,
       singleline: false,
       stop_sequence: ['<|im_end|>', '<|im_start|>', '\nUser:', '\nالمستخدم:'],
     },
-    nsfw: true,
-    censor_nsfw: false,
     trusted_workers: false,
     slow_workers: true,
   };
 
+  // Never send an empty `models: []` array; omit completely if empty so AI Horde routes automatically
   if (targetModels.length > 0) {
     payload.models = targetModels;
   }
 
-  const submitRes = await fetch(`${AI_HORDE_API_URL}/generate/text/async`, {
-    method: 'POST',
-    headers,
-    signal: params.signal,
-    body: JSON.stringify(payload),
-  });
+  const submitRes = await fetchWithRetry(
+    `${AI_HORDE_API_URL}/generate/text/async`,
+    {
+      method: 'POST',
+      headers,
+      signal: params.signal,
+      body: JSON.stringify(payload),
+    },
+    params.signal
+  );
 
   if (!submitRes.ok) {
-    const errBody = await submitRes.text().catch(() => '');
-    throw new Error(`AI Horde submit error (${submitRes.status}): ${errBody || submitRes.statusText}`);
+    throw await parseHordeHttpError(submitRes, 'submit');
   }
 
   const submitData = (await submitRes.json()) as { id?: string; message?: string };
@@ -293,20 +388,24 @@ export async function generateHordeText(
     while (true) {
       await abortableDelay(2000, params.signal);
 
-      const checkRes = await fetch(
+      const checkRes = await fetchWithRetry(
         `${AI_HORDE_API_URL}/generate/text/check/${encodeURIComponent(jobId)}`,
         {
           method: 'GET',
           headers,
           signal: params.signal,
-        }
+        },
+        params.signal
       );
 
       if (!checkRes.ok) {
         if (checkRes.status === 404) {
-          throw new Error('AI Horde request expired or was cancelled.');
+          throw new Error('AI Horde request expired or was cancelled (HTTP 404).');
         }
-        continue;
+        if (checkRes.status === 429 || checkRes.status === 503) {
+          continue;
+        }
+        throw await parseHordeHttpError(checkRes, 'poll');
       }
 
       const checkData = (await checkRes.json()) as {
@@ -321,12 +420,12 @@ export async function generateHordeText(
       };
 
       if (checkData.faulted) {
-        throw new Error('AI Horde worker faulted while processing this request.');
+        throw new Error('AI Horde worker faulted while processing this request. Please retry.');
       }
 
       if (checkData.is_possible === false) {
         throw new Error(
-          'No online AI Horde worker currently satisfies the selected model or context length.'
+          'No online AI Horde worker currently satisfies the selected model or context length. Try enabling Auto-Select Best Model.'
         );
       }
 
@@ -343,18 +442,18 @@ export async function generateHordeText(
       }
     }
 
-    const statusRes = await fetch(
+    const statusRes = await fetchWithRetry(
       `${AI_HORDE_API_URL}/generate/text/status/${encodeURIComponent(jobId)}`,
       {
         method: 'GET',
         headers,
         signal: params.signal,
-      }
+      },
+      params.signal
     );
 
     if (!statusRes.ok) {
-      const errBody = await statusRes.text().catch(() => '');
-      throw new Error(`AI Horde status error (${statusRes.status}): ${errBody || statusRes.statusText}`);
+      throw await parseHordeHttpError(statusRes, 'status');
     }
 
     const statusData = (await statusRes.json()) as {
