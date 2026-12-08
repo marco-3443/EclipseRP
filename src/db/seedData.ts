@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     topP: 0.9,
     topK: 40,
     repeatPenalty: 1.12,
-    numCtx: 8192,
+    numCtx: 6144,
     numPredict: 1024,
   },
 };

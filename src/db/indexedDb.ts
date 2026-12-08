@@ -8,7 +8,7 @@ import {
 } from '../types/models';
 import { DEFAULT_SETTINGS, SEED_CHARACTERS, SEED_LOREBOOKS, SEED_PERSONAS } from './seedData';
 import { PRESET_CHARACTERS, PRESET_LOREBOOKS, PRESET_PERSONAS } from './presetLibrary';
-import { APP_VERSION } from '../config/version';
+import { APP_VERSION, PREFERRED_MODEL_ID } from '../config/version';
 
 const DB_NAME = 'ai-roleplay-lorebook-engine-db';
 const DB_VERSION = 1;
@@ -141,8 +141,29 @@ export const dbService = {
       }
     }
 
-    const settings = settingsList[0] ?? DEFAULT_SETTINGS;
-    if (settingsList.length === 0) {
+    let settings = settingsList[0] ?? DEFAULT_SETTINGS;
+    let settingsChanged = settingsList.length === 0;
+
+    // Non-destructive v1.5 migration: switch old Stheno default -> Gemma 2 9B & 8192 -> 6144 num_ctx
+    if (
+      settings.selectedModel &&
+      settings.selectedModel.toLowerCase().includes('l3-8b-stheno')
+    ) {
+      settings = { ...settings, selectedModel: PREFERRED_MODEL_ID };
+      settingsChanged = true;
+    }
+    if (settings.sampling?.numCtx === 8192) {
+      settings = {
+        ...settings,
+        sampling: {
+          ...settings.sampling,
+          numCtx: 6144,
+        },
+      };
+      settingsChanged = true;
+    }
+
+    if (settingsChanged) {
       await putInStore('settings', settings);
     }
 

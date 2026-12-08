@@ -1,5 +1,10 @@
 # Changelog
 
+## [v1.5] - 2026-12-08
+### Changed & Optimized
+- **Auto-Select Gemma 2 9B Default Model:** Switched the preferred default Ollama model to `hf.co/bartowski/gemma-2-9b-it-GGUF:Q4_K_M`, updated the quick-copy pull command helper (`ollama run hf.co/bartowski/gemma-2-9b-it-GGUF:Q4_K_M`), and added automatic non-destructive migration for saved settings pointing to the previous `L3-8B-Stheno` model.
+- **6GB VRAM Context Optimization (`num_ctx = 6144`):** Lowered the default `Context Length (num_ctx)` from `8192` to `6144` (with automatic migration of untouched `8192` defaults) so the 5.8GB `gemma-2-9b-it` model runs cleanly within 6GB VRAM without spilling into system RAM.
+
 ## [v1.4] - 2026-12-08
 ### Fixed & Improved
 - **Universal `{{user}}` & `{{char}}` Macro Substitution:** Added a shared `resolveMacros` / `getCleanDisplayName` engine (`src/services/macros.ts`) applied across all rendered chat bubbles, initial & alternate greetings, Library previews, and Ollama prompt assembly—extracting clean Arabic or English display names from bilingual personas (e.g., `ماركو` / `Marco`) so raw `{{user}}` braces never appear in the UI or prompts.

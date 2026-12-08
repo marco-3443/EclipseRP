@@ -239,7 +239,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="form-input"
                 dir="ltr"
                 value={settings.sampling.numCtx}
-                onChange={(e) => updateSampling('numCtx', parseInt(e.target.value || '8192', 10))}
+                onChange={(e) => updateSampling('numCtx', parseInt(e.target.value || '6144', 10))}
               />
             </div>
 

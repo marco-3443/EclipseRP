@@ -27,7 +27,7 @@ export function resolveAutoModel(
   }
 
   const preferredLower = PREFERRED_MODEL_ID.toLowerCase();
-  const preferredBase = 'l3-8b-stheno-v3.2';
+  const preferredBase = 'gemma-2-9b-it';
 
   // 1. Exact or partial match for PREFERRED_MODEL_ID
   const exactPreferred = models.find((m) => m.name.toLowerCase() === preferredLower);
