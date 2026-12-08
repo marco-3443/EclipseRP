@@ -1,32 +1,31 @@
 import React, { useState } from 'react';
 import {
-  Check,
-  Copy,
+  Cloud,
   Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
   RefreshCw,
   RotateCcw,
-  ShieldAlert,
   Upload,
 } from 'lucide-react';
-import { PREFERRED_MODEL_ID } from '../config/version';
+import { AI_HORDE_ANON_KEY, AI_HORDE_REGISTER_URL } from '../config/version';
 import { DEFAULT_SETTINGS } from '../db/seedData';
 import { TranslationStrings } from '../i18n/translations';
 import {
   AppSettings,
-  OllamaConnectionStatus,
-  OllamaModelInfo,
+  HordeConnectionStatus,
+  HordeModelInfo,
   ResponseLanguageMode,
 } from '../types/models';
 
 interface SettingsViewProps {
   settings: AppSettings;
   onUpdateSettings: (next: AppSettings) => Promise<void>;
-  ollamaStatus: OllamaConnectionStatus;
-  ollamaModels: OllamaModelInfo[];
-  usedPreferred: boolean;
-  usedFallback: boolean;
-  onRefreshOllama: () => Promise<void>;
-  onOpenCorsModal: () => void;
+  hordeStatus: HordeConnectionStatus;
+  hordeModels: HordeModelInfo[];
+  hordeTotalWorkers: number;
+  onRefreshHorde: () => Promise<void>;
   onExportBackup: () => Promise<void>;
   onImportBackup: (file: File) => Promise<void>;
   onRestorePresetLibrary: () => Promise<void>;
@@ -36,27 +35,17 @@ interface SettingsViewProps {
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   onUpdateSettings,
-  ollamaStatus,
-  ollamaModels,
-  usedPreferred,
-  usedFallback,
-  onRefreshOllama,
-  onOpenCorsModal,
+  hordeStatus,
+  hordeModels,
+  hordeTotalWorkers,
+  onRefreshHorde,
   onExportBackup,
   onImportBackup,
   onRestorePresetLibrary,
   t,
 }) => {
-  const [copiedPull, setCopiedPull] = useState(false);
+  const [showKey, setShowKey] = useState(false);
   const [backupNotice, setBackupNotice] = useState<{ text: string; isError?: boolean } | null>(null);
-
-  const pullCmd = `ollama run ${PREFERRED_MODEL_ID}`;
-
-  const copyPullCmd = () => {
-    navigator.clipboard.writeText(pullCmd);
-    setCopiedPull(true);
-    setTimeout(() => setCopiedPull(false), 1800);
-  };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -80,6 +69,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     });
   };
 
+  const toggleManualModel = (modelName: string) => {
+    const exists = settings.selectedModels.includes(modelName);
+    const next = exists
+      ? settings.selectedModels.filter((m) => m !== modelName)
+      : [...settings.selectedModels, modelName];
+    onUpdateSettings({ ...settings, selectedModels: next });
+  };
+
   return (
     <div className="studio-page">
       <div className="studio-header">
@@ -100,78 +97,151 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       <div style={{ display: 'grid', gap: 20, maxWidth: 920 }}>
-        {/* Ollama Connection */}
+        {/* AI Horde Cloud API & Model Selection */}
         <div className="editor-panel">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-            <strong>{t.settings.ollamaSection}</strong>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className="btn btn-cyan" onClick={onRefreshOllama}>
-                <RefreshCw size={15} />
-                {t.settings.refreshModels}
-              </button>
-              <button className="btn" onClick={onOpenCorsModal}>
-                <ShieldAlert size={15} />
-                {t.ollama.diagnosticsBtn}
-              </button>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Cloud size={18} color="var(--accent-cyan)" />
+              <strong>{t.settings.hordeSection}</strong>
+              <span className="tag-badge">
+                {hordeStatus === 'connected'
+                  ? `${hordeModels.length} ${t.horde.modelsOnline} • ${hordeTotalWorkers} ${t.horde.workersOnline}`
+                  : hordeStatus === 'checking'
+                    ? t.horde.checking
+                    : t.horde.disconnected}
+              </span>
             </div>
+            <button className="btn btn-cyan" onClick={onRefreshHorde}>
+              <RefreshCw size={15} />
+              {t.settings.refreshModels}
+            </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div className="form-group">
-              <label className="form-label">{t.settings.ollamaUrl}</label>
+          <div className="form-group">
+            <label className="form-label">{t.horde.apiKeyLabel}</label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <input
+                type={showKey ? 'text' : 'password'}
                 className="form-input"
+                style={{ flex: 1, minWidth: 220 }}
                 dir="ltr"
-                value={settings.ollamaUrl}
-                onChange={(e) => onUpdateSettings({ ...settings, ollamaUrl: e.target.value })}
+                value={settings.hordeApiKey}
+                onChange={(e) => onUpdateSettings({ ...settings, hordeApiKey: e.target.value })}
               />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">{t.settings.modelSelect}</label>
-              <select
-                className="form-select"
-                dir="ltr"
-                value={settings.selectedModel}
-                onChange={(e) => onUpdateSettings({ ...settings, selectedModel: e.target.value })}
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setShowKey((v) => !v)}
+                aria-label="Toggle API key visibility"
               >
-                {ollamaModels.length === 0 ? (
-                  <option value={settings.selectedModel}>{settings.selectedModel}</option>
-                ) : (
-                  ollamaModels.map((m) => (
-                    <option key={m.name} value={m.name}>
-                      {m.name}
-                    </option>
-                  ))
-                )}
-              </select>
+                {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onUpdateSettings({ ...settings, hordeApiKey: AI_HORDE_ANON_KEY })}
+              >
+                {t.horde.resetAnonKey}
+              </button>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {t.horde.apiKeyHint}{' '}
+              <a
+                href={AI_HORDE_REGISTER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                {t.horde.registerLinkText}
+                <ExternalLink size={12} />
+              </a>
             </div>
           </div>
 
-          {ollamaStatus === 'connected' && (
-            <div style={{ fontSize: '0.84rem', color: usedPreferred ? 'var(--status-ok)' : 'var(--accent-cyan)' }}>
-              {usedPreferred
-                ? `✓ ${t.ollama.preferredFound}`
-                : usedFallback
-                  ? `⚡ ${t.ollama.preferredMissing}`
-                  : ollamaModels.length === 0
-                    ? t.ollama.noModels
-                    : null}
-            </div>
-          )}
-
-          {!usedPreferred && (
-            <div className="drawer-card">
-              <div className="drawer-label">
-                <span>{t.ollama.pullCmdLabel}</span>
-                <button className="icon-btn" onClick={copyPullCmd}>
-                  {copiedPull ? <Check size={14} /> : <Copy size={14} />}
-                  {copiedPull ? t.ollama.copied : t.ollama.copyCmd}
-                </button>
+          <div className="drawer-card">
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={settings.autoSelectModel}
+                onChange={(e) =>
+                  onUpdateSettings({ ...settings, autoSelectModel: e.target.checked })
+                }
+              />
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{t.horde.autoBestLabel}</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  {t.horde.autoBestDesc}
+                </div>
               </div>
-              <pre className="code-block" style={{ margin: 0 }}>
-                {pullCmd}
-              </pre>
+            </label>
+          </div>
+
+          {!settings.autoSelectModel && (
+            <div className="form-group">
+              <label className="form-label">{t.horde.manualModelsLabel}</label>
+              {hordeModels.length === 0 ? (
+                <div className="drawer-card" style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                  {t.horde.noModelsOnline}
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                    gap: 8,
+                    maxHeight: 240,
+                    overflowY: 'auto',
+                    padding: 4,
+                  }}
+                >
+                  {hordeModels.map((m) => {
+                    const checked = settings.selectedModels.includes(m.name);
+                    return (
+                      <label
+                        key={m.name}
+                        className="drawer-card checkbox-row"
+                        style={{
+                          padding: '8px 10px',
+                          borderColor: checked ? 'var(--accent-violet)' : undefined,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleManualModel(m.name)}
+                        />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div
+                            style={{
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                            dir="ltr"
+                            title={m.name}
+                          >
+                            {m.name}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {m.count} {t.horde.workersOnline} • ETA ~{m.eta}
+                            {t.horde.secondsUnit}
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -220,38 +290,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div className="form-group">
-              <label className="form-label">{t.settings.repeatPenalty}</label>
+              <label className="form-label">{t.settings.repPen}</label>
               <input
                 type="number"
                 step="0.01"
                 className="form-input"
                 dir="ltr"
-                value={settings.sampling.repeatPenalty}
-                onChange={(e) => updateSampling('repeatPenalty', parseFloat(e.target.value || '1.12'))}
+                value={settings.sampling.repPen}
+                onChange={(e) => updateSampling('repPen', parseFloat(e.target.value || '1.12'))}
               />
             </div>
 
             <div className="form-group">
-              <label className="form-label">{t.settings.numCtx}</label>
+              <label className="form-label">{t.settings.maxContextLength}</label>
               <input
                 type="number"
-                step="512"
+                step="256"
+                min="1024"
+                max="16384"
                 className="form-input"
                 dir="ltr"
-                value={settings.sampling.numCtx}
-                onChange={(e) => updateSampling('numCtx', parseInt(e.target.value || '6144', 10))}
+                value={settings.sampling.maxContextLength}
+                onChange={(e) =>
+                  updateSampling('maxContextLength', parseInt(e.target.value || '4096', 10))
+                }
               />
             </div>
 
             <div className="form-group">
-              <label className="form-label">{t.settings.numPredict}</label>
+              <label className="form-label">{t.settings.maxLength}</label>
               <input
                 type="number"
-                step="64"
+                step="32"
+                min="64"
+                max="1024"
                 className="form-input"
                 dir="ltr"
-                value={settings.sampling.numPredict}
-                onChange={(e) => updateSampling('numPredict', parseInt(e.target.value || '1024', 10))}
+                value={settings.sampling.maxLength}
+                onChange={(e) => updateSampling('maxLength', parseInt(e.target.value || '450', 10))}
               />
             </div>
           </div>

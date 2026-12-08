@@ -1,11 +1,12 @@
-import { DEFAULT_OLLAMA_URL, PREFERRED_MODEL_ID } from '../config/version';
+import { AI_HORDE_ANON_KEY } from '../config/version';
 import { AppSettings, CharacterCard, Lorebook, UserPersona } from '../types/models';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   id: 'global',
   uiLanguage: 'ar',
-  ollamaUrl: DEFAULT_OLLAMA_URL,
-  selectedModel: PREFERRED_MODEL_ID,
+  hordeApiKey: AI_HORDE_ANON_KEY,
+  autoSelectModel: true,
+  selectedModels: [],
   responseLanguage: 'fusha',
   activePersonaId: 'persona-wessam',
   scanDepth: 6,
@@ -14,9 +15,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
     temperature: 0.85,
     topP: 0.9,
     topK: 40,
-    repeatPenalty: 1.12,
-    numCtx: 6144,
-    numPredict: 1024,
+    repPen: 1.12,
+    maxContextLength: 4096,
+    maxLength: 450,
   },
 };
 

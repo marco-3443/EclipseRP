@@ -22,14 +22,16 @@ import {
   Zap,
 } from 'lucide-react';
 import { TranslationStrings } from '../i18n/translations';
+import { generateHordeText, summarizeChatWithHorde } from '../services/aiHorde';
 import { getCleanDisplayName, resolveMacros } from '../services/macros';
-import { streamOllamaChat, summarizeChatWithOllama } from '../services/ollama';
 import { buildAssembledPrompt } from '../services/promptBuilder';
 import {
   AppSettings,
   CharacterCard,
   ChatMessage,
   ChatSession,
+  HordeModelInfo,
+  HordeQueueProgress,
   Lorebook,
   ResponseLanguageMode,
   UserPersona,
@@ -43,6 +45,7 @@ interface ChatViewProps {
   personas: UserPersona[];
   lorebooks: Lorebook[];
   settings: AppSettings;
+  hordeModels: HordeModelInfo[];
   onUpdateSession: (session: ChatSession, persist?: boolean) => Promise<void>;
   onResetSession: (session: ChatSession) => Promise<void>;
   onBranchSession: (session: ChatSession, upToIndex: number) => Promise<void>;
@@ -59,6 +62,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   personas,
   lorebooks,
   settings,
+  hordeModels,
   onUpdateSession,
   onResetSession,
   onBranchSession,
@@ -70,6 +74,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
 }) => {
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  const [queueProgress, setQueueProgress] = useState<HordeQueueProgress | null>(null);
+  const [lastModelUsed, setLastModelUsed] = useState<string>('');
   const [streamError, setStreamError] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
@@ -160,12 +166,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
   ) => {
     if (!character) return;
     setStreamError(null);
+    setQueueProgress(null);
     setIsStreaming(true);
 
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // Exclude the placeholder/target assistant message when generating new or regenerating
     const historyForPrompt =
       mode === 'continue'
         ? targetSession.messages
@@ -188,34 +194,26 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
     const existingMsg = targetSession.messages.find((m) => m.id === assistantMsgId);
     const baseText = mode === 'continue' ? existingMsg?.content ?? '' : '';
-    let latestSession = targetSession;
 
     try {
-      const finalChunk = await streamOllamaChat({
-        baseUrl: settings.ollamaUrl,
-        model: settings.selectedModel,
+      const result = await generateHordeText({
+        apiKey: settings.hordeApiKey,
+        autoSelectModel: settings.autoSelectModel,
+        selectedModels: settings.selectedModels,
+        onlineModels: hordeModels,
         messages: prompt.messages,
         sampling: settings.sampling,
         signal: controller.signal,
-        onToken: (_token, fullText) => {
-          const combined = mode === 'continue' ? `${baseText}${fullText}` : fullText;
-          const updatedMessages = targetSession.messages.map((m) => {
-            if (m.id !== assistantMsgId) return m;
-            const swipes = m.swipes ? [...m.swipes] : [''];
-            const idx = m.activeSwipeIndex ?? 0;
-            swipes[idx] = combined;
-            return { ...m, content: combined, swipes, activeSwipeIndex: idx };
-          });
-          latestSession = {
-            ...targetSession,
-            messages: updatedMessages,
-            updatedAt: Date.now(),
-          };
-          void onUpdateSession(latestSession, false);
+        onProgress: (progress) => {
+          setQueueProgress(progress);
         },
       });
 
-      const finalText = mode === 'continue' ? `${baseText}${finalChunk}` : finalChunk;
+      if (result.modelUsed) {
+        setLastModelUsed(result.modelUsed);
+      }
+
+      const finalText = mode === 'continue' ? `${baseText}${result.text}` : result.text;
       const finalizedMessages = targetSession.messages.map((m) => {
         if (m.id !== assistantMsgId) return m;
         const swipes = m.swipes ? [...m.swipes] : [''];
@@ -233,12 +231,19 @@ export const ChatView: React.FC<ChatViewProps> = ({
       );
     } catch (err) {
       if ((err as Error).name === 'AbortError') {
-        await onUpdateSession(latestSession, true);
+        // Remove empty placeholder if aborted before receiving text
+        if (mode === 'new') {
+          const cleaned = targetSession.messages.filter(
+            (m) => !(m.id === assistantMsgId && !m.content.trim())
+          );
+          await onUpdateSession({ ...targetSession, messages: cleaned, updatedAt: Date.now() }, true);
+        }
       } else {
         setStreamError(err instanceof Error ? err.message : t.chat.streamingError);
       }
     } finally {
       setIsStreaming(false);
+      setQueueProgress(null);
       abortRef.current = null;
     }
   };
@@ -362,9 +367,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
         .slice(-24)
         .map((m) => `${m.role === 'user' ? activePersona?.name || 'User' : character.name}: ${m.content}`)
         .join('\n\n');
-      const summary = await summarizeChatWithOllama({
-        baseUrl: settings.ollamaUrl,
-        model: settings.selectedModel,
+      const summary = await summarizeChatWithHorde({
+        apiKey: settings.hordeApiKey,
+        autoSelectModel: settings.autoSelectModel,
+        selectedModels: settings.selectedModels,
+        onlineModels: hordeModels,
         transcript: recentTranscript,
         existingMemory: session.sessionMemory,
         language: session.responseLanguage,
@@ -425,7 +432,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: '0.96rem' }}>{character.name}</div>
               <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                {settings.selectedModel} • ~{assembledPrompt?.totalEstimatedTokens ?? 0} {t.chat.tokensUsed}
+                {lastModelUsed ||
+                  (settings.autoSelectModel
+                    ? 'AI Horde (Auto)'
+                    : settings.selectedModels[0] || 'AI Horde')}{' '}
+                • ~{assembledPrompt?.totalEstimatedTokens ?? 0} {t.chat.tokensUsed}
               </div>
             </div>
           </div>
@@ -572,14 +583,36 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       </button>
                     </div>
                   </div>
+                ) : isStreaming && isLastAssistant && !msg.content ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '8px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--accent-violet-soft)',
+                      border: '1px solid rgba(124, 92, 255, 0.35)',
+                      color: 'var(--accent-cyan)',
+                      fontSize: '0.86rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <RefreshCw size={15} className="spin" />
+                    <span>
+                      {queueProgress
+                        ? queueProgress.processing > 0
+                          ? t.horde.generatingNow
+                          : `${t.horde.queuedPrefix} — ${t.horde.positionLabel}: #${queueProgress.queuePosition} | ${t.horde.etaLabel}: ${queueProgress.waitTime} ${t.horde.secondsUnit}...`
+                        : t.horde.submittingJob}
+                    </span>
+                  </div>
                 ) : (
                   <RichMessageRenderer
                     content={
                       msg.content
                         ? resolveMacros(msg.content, displayCharName, displayUserName)
-                        : isStreaming && isLastAssistant
-                          ? '...'
-                          : ''
+                        : ''
                     }
                   />
                 )}

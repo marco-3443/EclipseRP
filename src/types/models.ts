@@ -99,16 +99,17 @@ export interface SamplingSettings {
   temperature: number;
   topP: number;
   topK: number;
-  repeatPenalty: number;
-  numCtx: number;
-  numPredict: number;
+  repPen: number;
+  maxContextLength: number;
+  maxLength: number;
 }
 
 export interface AppSettings {
   id: 'global';
   uiLanguage: UILanguage;
-  ollamaUrl: string;
-  selectedModel: string;
+  hordeApiKey: string;
+  autoSelectModel: boolean;
+  selectedModels: string[];
   responseLanguage: ResponseLanguageMode;
   activePersonaId: string;
   scanDepth: number;
@@ -116,12 +117,23 @@ export interface AppSettings {
   sampling: SamplingSettings;
 }
 
-export type OllamaConnectionStatus = 'checking' | 'connected' | 'disconnected' | 'cors_blocked';
+export type HordeConnectionStatus = 'checking' | 'connected' | 'disconnected';
 
-export interface OllamaModelInfo {
+export interface HordeModelInfo {
   name: string;
-  size?: number;
-  modified_at?: string;
+  count: number;
+  queued: number;
+  eta: number;
+  jobs: number;
+  performance: number;
+}
+
+export interface HordeQueueProgress {
+  queuePosition: number;
+  waitTime: number;
+  processing: number;
+  waiting: number;
+  finished: number;
 }
 
 export interface TriggeredLoreEntry {

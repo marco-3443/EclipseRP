@@ -1,5 +1,13 @@
 # Changelog
 
+## [v1.6] - 2026-12-08
+### Changed & Added
+- **Migrated AI Backend from Ollama to AI Horde (`v2` Cloud REST API):** Completely removed all local Ollama (`localhost:11434`) endpoints, CORS warning modals, and `OLLAMA_ORIGINS` instructions, replacing them with a full asynchronous AI Horde (`https://aihorde.net/api/v2`) client requiring zero local GPU or setup.
+- **Anonymous Key & Uncensored Roleplay Defaults:** Defaults to the official free anonymous API key (`0000000000`) with link to `https://aihorde.net/register`, sends `Client-Agent: EclipseRP:1.6:https://marco-3443.github.io/EclipseRP/`, and sets `nsfw: true`, `censor_nsfw: false`, `trusted_workers: false`, `slow_workers: true`.
+- **Live Online Models Discovery & Auto-Selection:** Queries `GET /api/v2/status/models?type=text` and supports **Auto-Select Best Online Model** (default ON, prioritizing uncensored multilingual/RP workers such as Gemma, Stheno, Magnum, MythoMax, Llama-3, Mistral, Nemo, and Qwen) alongside manual model selection.
+- **Asynchronous Queue Polling & Cancellation:** Submits to `POST /generate/text/async`, polls `GET /generate/text/check/{id}` every 2s with live queue position & ETA displayed directly inside the generating message bubble, supports instant Stop & `DELETE /generate/text/status/{id}` cancellation, and routes Session Auto-Summarization through AI Horde.
+- **Non-Destructive Settings Migration:** Preserves all existing IndexedDB Characters, Personas, Lorebooks, and Chat Histories while migrating `AppSettings` cleanly to AI Horde parameters (`rep_pen: 1.12`, `max_context_length: 4096`, `max_length: 450`).
+
 ## [v1.5] - 2026-12-08
 ### Changed & Optimized
 - **Auto-Select Gemma 2 9B Default Model:** Switched the preferred default Ollama model to `hf.co/bartowski/gemma-2-9b-it-GGUF:Q4_K_M`, updated the quick-copy pull command helper (`ollama run hf.co/bartowski/gemma-2-9b-it-GGUF:Q4_K_M`), and added automatic non-destructive migration for saved settings pointing to the previous `L3-8B-Stheno` model.

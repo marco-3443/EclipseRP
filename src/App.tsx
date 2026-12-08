@@ -6,6 +6,7 @@ import {
   Menu,
   MessageSquare,
   Plus,
+  RefreshCw,
   Settings,
   Trash2,
   UserCheck,
@@ -15,21 +16,20 @@ import { APP_VERSION } from './config/version';
 import { dbService } from './db/indexedDb';
 import { DEFAULT_SETTINGS } from './db/seedData';
 import { translations } from './i18n/translations';
-import { checkOllamaConnection } from './services/ollama';
+import { checkHordeStatus } from './services/aiHorde';
 import {
   ActiveTab,
   AppSettings,
   CharacterCard,
   ChatSession,
   FullBackupPayload,
+  HordeConnectionStatus,
+  HordeModelInfo,
   Lorebook,
-  OllamaConnectionStatus,
-  OllamaModelInfo,
   UserPersona,
 } from './types/models';
 import { CharactersView } from './components/CharactersView';
 import { ChatView } from './components/ChatView';
-import { CorsModal } from './components/CorsModal';
 import { EclipseLogo } from './components/EclipseLogo';
 import { LibraryView } from './components/LibraryView';
 import { LorebooksView } from './components/LorebooksView';
@@ -66,13 +66,11 @@ export const App: React.FC = () => {
   const [activeSessionId, setActiveSessionId] = useState<string>('');
   const [editingCharacterId, setEditingCharacterId] = useState<string | undefined>(undefined);
 
-  // Ollama live status
-  const [ollamaStatus, setOllamaStatus] = useState<OllamaConnectionStatus>('checking');
-  const [ollamaModels, setOllamaModels] = useState<OllamaModelInfo[]>([]);
-  const [ollamaError, setOllamaError] = useState<string | undefined>(undefined);
-  const [usedPreferred, setUsedPreferred] = useState(false);
-  const [usedFallback, setUsedFallback] = useState(false);
-  const [corsModalOpen, setCorsModalOpen] = useState(false);
+  // AI Horde live status
+  const [hordeStatus, setHordeStatus] = useState<HordeConnectionStatus>('checking');
+  const [hordeModels, setHordeModels] = useState<HordeModelInfo[]>([]);
+  const [hordeTotalWorkers, setHordeTotalWorkers] = useState(0);
+  const [hordeError, setHordeError] = useState<string | undefined>(undefined);
 
   // Mobile drawers
   const [navOpenMobile, setNavOpenMobile] = useState(false);
@@ -86,22 +84,15 @@ export const App: React.FC = () => {
     document.documentElement.lang = settings.uiLanguage;
   }, [settings.uiLanguage]);
 
-  const refreshOllama = useCallback(
+  const refreshHorde = useCallback(
     async (currentSettings?: AppSettings) => {
       const target = currentSettings ?? settings;
-      setOllamaStatus('checking');
-      const res = await checkOllamaConnection(target.ollamaUrl, target.selectedModel);
-      setOllamaStatus(res.status);
-      setOllamaModels(res.models);
-      setOllamaError(res.errorMessage);
-      setUsedPreferred(res.usedPreferred);
-      setUsedFallback(res.usedFallback);
-
-      if (res.status === 'connected' && res.resolvedModel && res.resolvedModel !== target.selectedModel) {
-        const updated = { ...target, selectedModel: res.resolvedModel };
-        setSettings(updated);
-        await dbService.saveSettings(updated);
-      }
+      setHordeStatus('checking');
+      const res = await checkHordeStatus(target.hordeApiKey);
+      setHordeStatus(res.status);
+      setHordeModels(res.models);
+      setHordeTotalWorkers(res.totalWorkers);
+      setHordeError(res.errorMessage);
     },
     [settings]
   );
@@ -146,7 +137,7 @@ export const App: React.FC = () => {
       }
 
       setReady(true);
-      await refreshOllama(data.settings);
+      await refreshHorde(data.settings);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -324,14 +315,12 @@ export const App: React.FC = () => {
     );
   }
 
-  const ollamaStatusLabel =
-    ollamaStatus === 'connected'
-      ? t.ollama.connected
-      : ollamaStatus === 'cors_blocked'
-        ? t.ollama.corsBlocked
-        : ollamaStatus === 'checking'
-          ? t.ollama.checking
-          : t.ollama.disconnected;
+  const hordeStatusLabel =
+    hordeStatus === 'connected'
+      ? `${t.horde.connected} (${hordeModels.length})`
+      : hordeStatus === 'checking'
+        ? t.horde.checking
+        : t.horde.disconnected;
 
   return (
     <div className="app-shell">
@@ -358,12 +347,18 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          <button className="status-pill" onClick={() => setCorsModalOpen(true)}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              <span className={`status-dot ${ollamaStatus}`} />
-              <span>{ollamaStatusLabel}</span>
+          <button
+            className="status-pill"
+            title={hordeError || `${hordeTotalWorkers} ${t.horde.workersOnline}`}
+            onClick={() => refreshHorde()}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+              <span className={`status-dot ${hordeStatus}`} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {hordeStatusLabel}
+              </span>
             </span>
-            <span style={{ fontSize: '0.7rem', color: 'var(--accent-cyan)' }}>CORS</span>
+            <RefreshCw size={13} color="var(--accent-cyan)" />
           </button>
         </div>
 
@@ -496,6 +491,7 @@ export const App: React.FC = () => {
             personas={personas}
             lorebooks={lorebooks}
             settings={settings}
+            hordeModels={hordeModels}
             onUpdateSession={handleUpdateSession}
             onResetSession={handleResetSession}
             onBranchSession={handleBranchSession}
@@ -561,12 +557,10 @@ export const App: React.FC = () => {
           <SettingsView
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
-            ollamaStatus={ollamaStatus}
-            ollamaModels={ollamaModels}
-            usedPreferred={usedPreferred}
-            usedFallback={usedFallback}
-            onRefreshOllama={() => refreshOllama()}
-            onOpenCorsModal={() => setCorsModalOpen(true)}
+            hordeStatus={hordeStatus}
+            hordeModels={hordeModels}
+            hordeTotalWorkers={hordeTotalWorkers}
+            onRefreshHorde={() => refreshHorde()}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
             onRestorePresetLibrary={handleRestorePresetLibrary}
@@ -574,16 +568,6 @@ export const App: React.FC = () => {
           />
         )}
       </main>
-
-      <CorsModal
-        isOpen={corsModalOpen}
-        onClose={() => setCorsModalOpen(false)}
-        status={ollamaStatus}
-        ollamaUrl={settings.ollamaUrl}
-        errorMessage={ollamaError}
-        onRecheck={() => refreshOllama()}
-        t={t}
-      />
     </div>
   );
 };

@@ -35,27 +35,26 @@ export interface TranslationStrings {
     deleteConfirm: string;
     untitled: string;
   };
-  ollama: {
+  horde: {
     connected: string;
     disconnected: string;
-    corsBlocked: string;
     checking: string;
-    diagnosticsBtn: string;
-    modalTitle: string;
-    modalDesc: string;
-    currentOrigin: string;
-    targetEndpoint: string;
-    windowsCmd: string;
-    unixCmd: string;
-    copyCmd: string;
-    copied: string;
-    recheck: string;
-    pullPreferred: string;
-    pullCmdLabel: string;
-    preferredFound: string;
-    preferredMissing: string;
-    fallbackActive: string;
-    noModels: string;
+    workersOnline: string;
+    modelsOnline: string;
+    autoBestLabel: string;
+    autoBestDesc: string;
+    manualModelsLabel: string;
+    noModelsOnline: string;
+    apiKeyLabel: string;
+    apiKeyHint: string;
+    registerLinkText: string;
+    resetAnonKey: string;
+    queuedPrefix: string;
+    positionLabel: string;
+    etaLabel: string;
+    secondsUnit: string;
+    generatingNow: string;
+    submittingJob: string;
   };
   chat: {
     selectCharacter: string;
@@ -174,17 +173,15 @@ export interface TranslationStrings {
   };
   settings: {
     title: string;
-    ollamaSection: string;
-    ollamaUrl: string;
-    modelSelect: string;
+    hordeSection: string;
     refreshModels: string;
     samplingSection: string;
     temperature: string;
     topP: string;
     topK: string;
-    repeatPenalty: string;
-    numCtx: string;
-    numPredict: string;
+    repPen: string;
+    maxContextLength: string;
+    maxLength: string;
     loreScannerSection: string;
     scanDepth: string;
     tokenBudget: string;
@@ -228,7 +225,7 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       characters: 'الشخصيات والعوالم',
       personas: 'البيرسونا',
       lorebooks: 'موسوعة العالم',
-      settings: 'إعدادات Ollama',
+      settings: 'إعدادات AI Horde',
     },
     library: {
       title: 'مكتبة العوالم والشخصيات الجاهزة',
@@ -255,28 +252,28 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       deleteConfirm: 'هل تريد حذف هذه الجلسة نهائياً؟',
       untitled: 'جلسة جديدة',
     },
-    ollama: {
-      connected: 'متصل بـ Ollama',
-      disconnected: 'Ollama غير متصل',
-      corsBlocked: 'حظر CORS',
+    horde: {
+      connected: 'AI Horde متصل',
+      disconnected: 'غير متصل',
       checking: 'جارٍ الفحص...',
-      diagnosticsBtn: 'تشخيص الاتصال و CORS',
-      modalTitle: 'تشخيص اتصال Ollama وإعداد CORS',
-      modalDesc:
-        'عند تشغيل التطبيق محلياً أو عبر GitHub Pages (HTTPS)، يجب السماح بالاتصال من المتصفح عبر ضبط متغير البيئة OLLAMA_ORIGINS="*" قبل تشغيل Ollama.',
-      currentOrigin: 'الأصل الحالي (Origin)',
-      targetEndpoint: 'عنوان Ollama المستهدف',
-      windowsCmd: 'أمر Windows PowerShell',
-      unixCmd: 'أمر Linux / macOS',
-      copyCmd: 'نسخ الأمر',
-      copied: 'تم النسخ!',
-      recheck: 'إعادة فحص الاتصال',
-      pullPreferred: 'تثبيت النموذج المفضل',
-      pullCmdLabel: 'أمر سحب وتشغيل النموذج الموصى به:',
-      preferredFound: 'النموذج الموصى به (Gemma 2 9B) متاح ومفعّل تلقائياً.',
-      preferredMissing: 'النموذج الموصى به غير مثبت؛ تم التبديل تلقائياً لأول نموذج متاح.',
-      fallbackActive: 'الوضع الاحتياطي التلقائي نشط',
-      noModels: 'لم يتم العثور على نماذج مثبتة في Ollama.',
+      workersOnline: 'عامل نشط',
+      modelsOnline: 'نموذج متاح',
+      autoBestLabel: 'اختيار أفضل نموذج تقمص أدوار متاح تلقائياً',
+      autoBestDesc:
+        'يُوجّه الطلب تلقائياً لأسرع نماذج السرد غير المقيدة المتاحة حالياً (Gemma / Stheno / Magnum / MythoMax / Llama-3 / Mistral / Qwen) دون انقطاع.',
+      manualModelsLabel: 'اختيار النماذج المتاحة يدوياً (متعددة)',
+      noModelsOnline: 'لا توجد نماذج نصية متاحة حالياً في AI Horde.',
+      apiKeyLabel: 'مفتاح AI Horde API',
+      apiKeyHint:
+        'المفتاح الافتراضي المجاني هو 0000000000. للحصول على أولوية أعلى في الطابور، سجّل مفتاحاً مجانياً عبر:',
+      registerLinkText: 'التسجيل المجاني في AI Horde',
+      resetAnonKey: 'استعادة المفتاح المجاني',
+      queuedPrefix: 'في الطابور',
+      positionLabel: 'الترتيب',
+      etaLabel: 'الوقت المتوقع',
+      secondsUnit: 'ثوانٍ',
+      generatingNow: 'جارٍ توليد السرد عبر AI Horde...',
+      submittingJob: 'جارٍ إرسال الطلب إلى شبكة AI Horde...',
     },
     chat: {
       selectCharacter: 'اختر شخصية لبدء السرد',
@@ -304,7 +301,7 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       tokensUsed: 'الرموز المقدرة',
       noCharacterWarning: 'يرجى إنشاء أو اختيار شخصية أولاً لبدء تقمص الأدوار.',
       goToCharacters: 'الانتقال إلى الشخصيات',
-      streamingError: 'تعذر الاتصال بنموذج Ollama. تحقق من تشغيل الخادم وإعدادات CORS.',
+      streamingError: 'تعذر إكمال التوليد عبر AI Horde. يرجى المحاولة مجدداً أو تحديث النماذج.',
       you: 'أنت',
       resetChat: 'إعادة ضبط المحادثة',
       greetingLabel: 'الافتتاحية',
@@ -312,9 +309,9 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       sessionSummaryLabel: 'ملخص الجلسة / الذاكرة طويلة المدى',
       sessionSummaryPlaceholder:
         'سجّل أهم الأحداث والعلاقات والأسرار التي حدثت حتى لا ينساها النموذج في المحادثات الطويلة...',
-      autoSummarizeBtn: 'تلخيص المحادثة تلقائياً عبر Ollama',
+      autoSummarizeBtn: 'تلخيص المحادثة تلقائياً عبر AI Horde',
       summarizing: 'جارٍ التلخيص...',
-      summarizeError: 'تعذر تلخيص المحادثة عبر Ollama.',
+      summarizeError: 'تعذر تلخيص المحادثة عبر AI Horde.',
       authorsNoteLabel: 'ملاحظة المؤلف (توجيه السرد بالعمق)',
       authorsNotePlaceholder:
         'مثال: ركّز على الأجواء المتوترة وأبقِ القوى خفية، أو أطلق هجوم أكوما مفاجئاً بالخارج...',
@@ -398,18 +395,16 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       searchEntries: 'ابحث في المدخلات أو كلمات التفعيل...',
     },
     settings: {
-      title: 'إعدادات Ollama والمحرك',
-      ollamaSection: 'اتصال خادم Ollama المحلي',
-      ollamaUrl: 'عنوان API المحلي',
-      modelSelect: 'النموذج النشط',
-      refreshModels: 'تحديث النماذج',
-      samplingSection: 'معاملات التوليد (Sampling)',
+      title: 'إعدادات AI Horde والمحرك',
+      hordeSection: 'اتصال ومفاتيح AI Horde السحابية',
+      refreshModels: 'تحديث النماذج المتاحة',
+      samplingSection: 'معاملات التوليد (AI Horde Sampling)',
       temperature: 'درجة الإبداع (Temperature)',
       topP: 'Top-P',
       topK: 'Top-K',
-      repeatPenalty: 'عقوبة التكرار (Repeat Penalty)',
-      numCtx: 'طول السياق (num_ctx)',
-      numPredict: 'الحد الأقصى للرد (num_predict)',
+      repPen: 'عقوبة التكرار (rep_pen)',
+      maxContextLength: 'الحد الأقصى للسياق (max_context_length)',
+      maxLength: 'الحد الأقصى للرد (max_length)',
       loreScannerSection: 'ماسح الموسوعات الذكي',
       scanDepth: 'عمق المسح (عدد الرسائل الأخيرة)',
       tokenBudget: 'ميزانية رموز الموسوعة (Token Budget)',
@@ -428,7 +423,7 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       loreTokens: 'الموسوعة المُفعّلة',
       historyTokens: 'سجل المحادثة',
       triggeredList: 'مدخلات الموسوعة المستدعاة',
-      rawMessages: 'الرسائل المُرسلة إلى Ollama',
+      rawMessages: 'الرسائل المُرسلة إلى AI Horde',
       close: 'إغلاق',
     },
     common: {
@@ -461,7 +456,7 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       characters: 'Characters',
       personas: 'Personas',
       lorebooks: 'Lorebooks',
-      settings: 'Ollama Settings',
+      settings: 'AI Horde Settings',
     },
     library: {
       title: 'Pre-Loaded Worlds & Characters Library',
@@ -488,28 +483,28 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       deleteConfirm: 'Permanently delete this session?',
       untitled: 'New Session',
     },
-    ollama: {
-      connected: 'Ollama Connected',
-      disconnected: 'Ollama Disconnected',
-      corsBlocked: 'CORS Blocked',
+    horde: {
+      connected: 'AI Horde Connected',
+      disconnected: 'Disconnected',
       checking: 'Checking...',
-      diagnosticsBtn: 'Connection & CORS Diagnostics',
-      modalTitle: 'Ollama Connection & CORS Diagnostics',
-      modalDesc:
-        'When accessing localhost:11434 from a browser or GitHub Pages (HTTPS), Ollama must allow browser origins via OLLAMA_ORIGINS="*".',
-      currentOrigin: 'Current Origin',
-      targetEndpoint: 'Target Ollama Endpoint',
-      windowsCmd: 'Windows PowerShell Command',
-      unixCmd: 'Linux / macOS Command',
-      copyCmd: 'Copy Command',
-      copied: 'Copied!',
-      recheck: 'Recheck Connection',
-      pullPreferred: 'Pull Preferred Model',
-      pullCmdLabel: 'Command to pull & run the recommended RP model:',
-      preferredFound: 'Recommended model (Gemma 2 9B) is installed and auto-selected.',
-      preferredMissing: 'Preferred model not installed; automatically fell back to first available model.',
-      fallbackActive: 'Auto-fallback active',
-      noModels: 'No installed models found in Ollama.',
+      workersOnline: 'active workers',
+      modelsOnline: 'models online',
+      autoBestLabel: 'Auto-Select Best Available Roleplay Model',
+      autoBestDesc:
+        'Automatically routes to the fastest online uncensored RP models (Gemma / Stheno / Magnum / MythoMax / Llama-3 / Mistral / Qwen) so requests never fail if a worker goes offline.',
+      manualModelsLabel: 'Select Online Models Manually (Multi-Select)',
+      noModelsOnline: 'No online text models found on AI Horde right now.',
+      apiKeyLabel: 'AI Horde API Key',
+      apiKeyHint:
+        'Default anonymous free key is 0000000000. Register a free API key for faster queue priority at:',
+      registerLinkText: 'Register Free AI Horde Key',
+      resetAnonKey: 'Reset to Anonymous Key',
+      queuedPrefix: 'Queued',
+      positionLabel: 'Position',
+      etaLabel: 'ETA',
+      secondsUnit: 's',
+      generatingNow: 'Generating reply on AI Horde...',
+      submittingJob: 'Submitting request to AI Horde...',
     },
     chat: {
       selectCharacter: 'Select a character to begin',
@@ -537,7 +532,7 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       tokensUsed: 'Est. Tokens',
       noCharacterWarning: 'Create or select a character first to start roleplaying.',
       goToCharacters: 'Go to Characters',
-      streamingError: 'Failed to reach Ollama. Verify the server is running and CORS is enabled.',
+      streamingError: 'Failed to generate via AI Horde. Please retry or refresh online models.',
       you: 'You',
       resetChat: 'Reset Chat',
       greetingLabel: 'Greeting',
@@ -545,9 +540,9 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       sessionSummaryLabel: 'Session Summary / Long-Term Memory',
       sessionSummaryPlaceholder:
         'Record key plot events, relationships, and secrets so the AI remembers them in long 200+ message roleplays...',
-      autoSummarizeBtn: 'Auto-Summarize Chat via Ollama',
+      autoSummarizeBtn: 'Auto-Summarize Chat via AI Horde',
       summarizing: 'Summarizing...',
-      summarizeError: 'Failed to summarize chat via Ollama.',
+      summarizeError: 'Failed to summarize chat via AI Horde.',
       authorsNoteLabel: "Author's Note (Depth-Injected Steering)",
       authorsNotePlaceholder:
         'e.g., Focus on tense atmosphere; keep powers subtle, or trigger a sudden Akuma attack outside...',
@@ -631,18 +626,16 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       searchEntries: 'Search entries or trigger keys...',
     },
     settings: {
-      title: 'Ollama & Engine Settings',
-      ollamaSection: 'Local Ollama Connection',
-      ollamaUrl: 'Ollama Base URL',
-      modelSelect: 'Active Model',
-      refreshModels: 'Refresh Models',
-      samplingSection: 'Sampling Parameters',
+      title: 'AI Horde & Engine Settings',
+      hordeSection: 'AI Horde Cloud API & Models',
+      refreshModels: 'Refresh Online Models',
+      samplingSection: 'Sampling Parameters (AI Horde)',
       temperature: 'Temperature',
       topP: 'Top-P',
       topK: 'Top-K',
-      repeatPenalty: 'Repeat Penalty',
-      numCtx: 'Context Length (num_ctx)',
-      numPredict: 'Max Response Tokens (num_predict)',
+      repPen: 'Repetition Penalty (rep_pen)',
+      maxContextLength: 'Max Context Length (max_context_length)',
+      maxLength: 'Max Response Length (max_length)',
       loreScannerSection: 'Lorebook Keyword Scanner',
       scanDepth: 'Scan Depth (last N messages)',
       tokenBudget: 'Lorebook Token Budget',
@@ -661,7 +654,7 @@ export const translations: Record<UILanguage, TranslationStrings> = {
       loreTokens: 'Triggered Lorebook',
       historyTokens: 'Chat History',
       triggeredList: 'Triggered Lorebook Entries',
-      rawMessages: 'Assembled Payload Sent to Ollama',
+      rawMessages: 'Assembled Payload Sent to AI Horde',
       close: 'Close',
     },
     common: {

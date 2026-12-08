@@ -8,7 +8,7 @@ import {
 } from '../types/models';
 import { DEFAULT_SETTINGS, SEED_CHARACTERS, SEED_LOREBOOKS, SEED_PERSONAS } from './seedData';
 import { PRESET_CHARACTERS, PRESET_LOREBOOKS, PRESET_PERSONAS } from './presetLibrary';
-import { APP_VERSION, PREFERRED_MODEL_ID } from '../config/version';
+import { AI_HORDE_ANON_KEY, APP_VERSION } from '../config/version';
 
 const DB_NAME = 'ai-roleplay-lorebook-engine-db';
 const DB_VERSION = 1;
@@ -141,27 +141,82 @@ export const dbService = {
       }
     }
 
-    let settings = settingsList[0] ?? DEFAULT_SETTINGS;
+    const rawSettings = (settingsList[0] ?? DEFAULT_SETTINGS) as unknown as Record<string, unknown>;
     let settingsChanged = settingsList.length === 0;
 
-    // Non-destructive v1.5 migration: switch old Stheno default -> Gemma 2 9B & 8192 -> 6144 num_ctx
+    // Non-destructive v1.6 migration: upgrade legacy Ollama settings cleanly to AI Horde defaults
+    const legacySampling = ((rawSettings.sampling ?? {}) as unknown) as Record<string, unknown>;
+    const migratedSampling = {
+      temperature:
+        typeof legacySampling.temperature === 'number'
+          ? legacySampling.temperature
+          : DEFAULT_SETTINGS.sampling.temperature,
+      topP:
+        typeof legacySampling.topP === 'number'
+          ? legacySampling.topP
+          : DEFAULT_SETTINGS.sampling.topP,
+      topK:
+        typeof legacySampling.topK === 'number'
+          ? legacySampling.topK
+          : DEFAULT_SETTINGS.sampling.topK,
+      repPen:
+        typeof legacySampling.repPen === 'number'
+          ? legacySampling.repPen
+          : typeof legacySampling.repeatPenalty === 'number'
+            ? legacySampling.repeatPenalty
+            : DEFAULT_SETTINGS.sampling.repPen,
+      maxContextLength:
+        typeof legacySampling.maxContextLength === 'number'
+          ? legacySampling.maxContextLength
+          : DEFAULT_SETTINGS.sampling.maxContextLength,
+      maxLength:
+        typeof legacySampling.maxLength === 'number'
+          ? legacySampling.maxLength
+          : DEFAULT_SETTINGS.sampling.maxLength,
+    };
+
     if (
-      settings.selectedModel &&
-      settings.selectedModel.toLowerCase().includes('l3-8b-stheno')
+      !rawSettings.hordeApiKey ||
+      typeof rawSettings.autoSelectModel !== 'boolean' ||
+      !Array.isArray(rawSettings.selectedModels) ||
+      typeof legacySampling.repPen !== 'number' ||
+      typeof legacySampling.maxContextLength !== 'number' ||
+      typeof legacySampling.maxLength !== 'number' ||
+      'ollamaUrl' in rawSettings ||
+      'selectedModel' in rawSettings
     ) {
-      settings = { ...settings, selectedModel: PREFERRED_MODEL_ID };
       settingsChanged = true;
     }
-    if (settings.sampling?.numCtx === 8192) {
-      settings = {
-        ...settings,
-        sampling: {
-          ...settings.sampling,
-          numCtx: 6144,
-        },
-      };
-      settingsChanged = true;
-    }
+
+    const settings: AppSettings = {
+      id: 'global',
+      uiLanguage: (rawSettings.uiLanguage as AppSettings['uiLanguage']) || DEFAULT_SETTINGS.uiLanguage,
+      hordeApiKey:
+        typeof rawSettings.hordeApiKey === 'string' && rawSettings.hordeApiKey.trim()
+          ? rawSettings.hordeApiKey.trim()
+          : AI_HORDE_ANON_KEY,
+      autoSelectModel:
+        typeof rawSettings.autoSelectModel === 'boolean' ? rawSettings.autoSelectModel : true,
+      selectedModels: Array.isArray(rawSettings.selectedModels)
+        ? (rawSettings.selectedModels as string[])
+        : [],
+      responseLanguage:
+        (rawSettings.responseLanguage as AppSettings['responseLanguage']) ||
+        DEFAULT_SETTINGS.responseLanguage,
+      activePersonaId:
+        typeof rawSettings.activePersonaId === 'string' && rawSettings.activePersonaId
+          ? rawSettings.activePersonaId
+          : DEFAULT_SETTINGS.activePersonaId,
+      scanDepth:
+        typeof rawSettings.scanDepth === 'number'
+          ? rawSettings.scanDepth
+          : DEFAULT_SETTINGS.scanDepth,
+      lorebookTokenBudget:
+        typeof rawSettings.lorebookTokenBudget === 'number'
+          ? rawSettings.lorebookTokenBudget
+          : DEFAULT_SETTINGS.lorebookTokenBudget,
+      sampling: migratedSampling,
+    };
 
     if (settingsChanged) {
       await putInStore('settings', settings);

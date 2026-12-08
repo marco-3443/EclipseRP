@@ -1,3 +1,5 @@
-export const APP_VERSION = 'v1.5';
-export const PREFERRED_MODEL_ID = 'hf.co/bartowski/gemma-2-9b-it-GGUF:Q4_K_M';
-export const DEFAULT_OLLAMA_URL = 'http://localhost:11434';
+export const APP_VERSION = 'v1.6';
+export const AI_HORDE_API_URL = 'https://aihorde.net/api/v2';
+export const AI_HORDE_ANON_KEY = '0000000000';
+export const AI_HORDE_CLIENT_AGENT = 'EclipseRP:1.6:https://marco-3443.github.io/EclipseRP/';
+export const AI_HORDE_REGISTER_URL = 'https://aihorde.net/register';
